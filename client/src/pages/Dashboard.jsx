@@ -433,6 +433,17 @@ function Dashboard() {
 
                 <div style={styles.actions}>
                   <button
+  type="button"
+  onClick={() => navigate(`/projects/${project._id}/tasks`)}
+  disabled={busy}
+  style={{
+    ...styles.button,
+    backgroundColor: "#16a34a"
+  }}
+>
+  View Tasks
+</button>
+                  <button
                     onClick={() =>
                       handleEditProject(project)
                     }
