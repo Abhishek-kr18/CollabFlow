@@ -3,17 +3,21 @@ const express = require("express");
 
 const {
   createProject,
-  getProjects
+  getProjects,
+  updateProject,
+  deleteProject
 } = require("../controllers/projectController");
 
 const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// All project routes require authentication
 router.use(protect);
 
 router.post("/", createProject);
 router.get("/", getProjects);
+
+router.put("/:id", updateProject);
+router.delete("/:id", deleteProject);
 
 module.exports = router;
