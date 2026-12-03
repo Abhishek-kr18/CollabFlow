@@ -1,7 +1,19 @@
-
+import Sidebar from "../components/Sidebar";
+import "./Dashboard.css";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
+
+import {
+  FolderOpen,
+  FileText,
+  FilePlus,
+  FolderPlus,
+  Plus,
+  Pencil,
+  Trash2,
+  ListTodo,
+} from "lucide-react";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -16,7 +28,6 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Edit and Delete states
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
@@ -26,7 +37,7 @@ function Dashboard() {
     navigate("/login", { replace: true });
   };
 
-  // Load profile and projects
+  // Fetch user profile and projects
   useEffect(() => {
     const token = sessionStorage.getItem("token");
 
@@ -40,14 +51,13 @@ function Dashboard() {
     const loadDashboard = async () => {
       try {
         const headers = {
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         };
 
-        const [profileResponse, projectsResponse] =
-          await Promise.all([
-            api.get("/auth/profile", { headers }),
-            api.get("/projects", { headers })
-          ]);
+        const [profileResponse, projectsResponse] = await Promise.all([
+          api.get("/auth/profile", { headers }),
+          api.get("/projects", { headers }),
+        ]);
 
         if (!active) return;
 
@@ -74,7 +84,7 @@ function Dashboard() {
     };
   }, [navigate]);
 
-  // Create or Update Project
+  // Create or update project
   const handleSaveProject = async (e) => {
     e.preventDefault();
 
@@ -97,43 +107,30 @@ function Dashboard() {
 
     try {
       const headers = {
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${token}`,
       };
 
       const projectData = {
         name: name.trim(),
-        description: description.trim()
+        description: description.trim(),
       };
 
       if (editingId) {
-        // Update existing project
-        const response = await api.put(
-          `/projects/${editingId}`,
-          projectData,
-          { headers }
-        );
+        const response = await api.put(`/projects/${editingId}`, projectData, {
+          headers,
+        });
 
         setProjects((previous) =>
           previous.map((project) =>
-            project._id === editingId
-              ? response.data.project
-              : project
-          )
+            project._id === editingId ? response.data.project : project,
+          ),
         );
 
         setSuccess("Project updated successfully!");
       } else {
-        // Create new project
-        const response = await api.post(
-          "/projects",
-          projectData,
-          { headers }
-        );
+        const response = await api.post("/projects", projectData, { headers });
 
-        setProjects((previous) => [
-          response.data.project,
-          ...previous
-        ]);
+        setProjects((previous) => [response.data.project, ...previous]);
 
         setSuccess("Project created successfully!");
       }
@@ -147,16 +144,13 @@ function Dashboard() {
         return;
       }
 
-      setProjectError(
-        err.response?.data?.message ||
-          "Failed to save project."
-      );
+      setProjectError(err.response?.data?.message || "Failed to save project.");
     } finally {
       setSaving(false);
     }
   };
 
-  // Edit Project
+  // Edit project
   const handleEditProject = (project) => {
     setEditingId(project._id);
     setName(project.name);
@@ -166,11 +160,11 @@ function Dashboard() {
 
     window.scrollTo({
       top: 0,
-      behavior: "smooth"
+      behavior: "smooth",
     });
   };
 
-  // Cancel Editing
+  // Cancel editing
   const handleCancelEdit = () => {
     setEditingId(null);
     setName("");
@@ -179,10 +173,10 @@ function Dashboard() {
     setSuccess("");
   };
 
-  // Delete Project
+  // Delete project
   const handleDeleteProject = async (projectId) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this project?"
+      "Are you sure you want to delete this project?",
     );
 
     if (!confirmed) return;
@@ -201,14 +195,12 @@ function Dashboard() {
     try {
       await api.delete(`/projects/${projectId}`, {
         headers: {
-          Authorization: `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       setProjects((previous) =>
-        previous.filter(
-          (project) => project._id !== projectId
-        )
+        previous.filter((project) => project._id !== projectId),
       );
 
       if (editingId === projectId) {
@@ -223,38 +215,41 @@ function Dashboard() {
       }
 
       setProjectError(
-        err.response?.data?.message ||
-          "Failed to delete project."
+        err.response?.data?.message || "Failed to delete project.",
       );
     } finally {
       setDeletingId(null);
     }
   };
 
+  // Existing dashboard styles
   const styles = {
     container: {
       maxWidth: "1100px",
       margin: "0 auto",
       padding: "32px 20px",
       fontFamily: "Arial, sans-serif",
-      color: "#1e293b"
+      color: "#1e293b",
     },
+
     header: {
       display: "flex",
       justifyContent: "space-between",
       alignItems: "center",
       flexWrap: "wrap",
       gap: "16px",
-      marginBottom: "30px"
+      marginBottom: "30px",
     },
+
     card: {
       padding: "24px",
       border: "1px solid #ddd",
       borderRadius: "12px",
       marginBottom: "24px",
       backgroundColor: "#fff",
-      boxShadow: "0 2px 8px rgba(0,0,0,0.05)"
+      boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
     },
+
     input: {
       width: "100%",
       padding: "12px",
@@ -262,32 +257,43 @@ function Dashboard() {
       border: "1px solid #ccc",
       borderRadius: "6px",
       boxSizing: "border-box",
-      fontFamily: "inherit"
+      fontFamily: "inherit",
     },
+
     button: {
       padding: "12px 20px",
       border: "none",
       borderRadius: "6px",
       backgroundColor: "#2563eb",
       color: "white",
-      cursor: "pointer"
+      cursor: "pointer",
     },
+
     grid: {
       display: "grid",
-      gridTemplateColumns:
-        "repeat(auto-fit, minmax(250px, 1fr))",
-      gap: "16px"
+      gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+      gap: "16px",
     },
+
     actions: {
       display: "flex",
       gap: "10px",
       flexWrap: "wrap",
-      marginTop: "20px"
-    }
+      marginTop: "20px",
+    },
   };
 
   const busy = saving || deletingId !== null;
 
+  const totalProjects = projects.length;
+
+  const describedProjects = projects.filter((project) =>
+    project.description?.trim(),
+  ).length;
+
+  const undescribedProjects = totalProjects - describedProjects;
+
+  // Loading screen
   if (loading) {
     return (
       <div style={styles.container}>
@@ -296,186 +302,228 @@ function Dashboard() {
     );
   }
 
+  // Main dashboard
   return (
-    <div style={styles.container}>
-      <header style={styles.header}>
-        <h1>CollabFlow Dashboard</h1>
+    <div className="dashboard-layout">
+      <Sidebar />
 
-        <button
-          onClick={handleLogout}
-          style={{
-            ...styles.button,
-            backgroundColor: "#dc2626"
-          }}
-        >
-          Logout
-        </button>
-      </header>
+      <main className="dashboard-content">
+        <header className="dashboard-header">
+          <div>
+            <h1>Dashboard</h1>
+            <p>Manage your projects and workspace.</p>
+          </div>
 
-      {error && (
-        <p role="alert" style={{ color: "red" }}>
-          {error}
-        </p>
-      )}
+          {user && (
+            <div className="dashboard-profile">
+              <div className="profile-avatar">
+                {user.name?.charAt(0).toUpperCase()}
+              </div>
 
-      {user && (
-        <section style={styles.card}>
-          <h2>Welcome, {user.name}!</h2>
-          <p>Email: {user.email}</p>
-          <p>You are successfully logged in.</p>
+              <div>
+                <h4>{user.name}</h4>
+                <p>{user.email}</p>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {error && (
+          <p role="alert" style={{ color: "red" }}>
+            {error}
+          </p>
+        )}
+
+        {/* User profile */}
+
+        {user && (
+          <section className="welcome-banner">
+            <h2>Welcome back, {user.name}!</h2>
+            <p>Organize your work and bring your ideas to life.</p>
+          </section>
+        )}
+
+        <section className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-icon purple">
+              <FolderOpen size={24} />
+            </div>
+            <h2>{totalProjects}</h2>
+            <p>Total Projects</p>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon green">
+              <FileText size={24} />
+            </div>
+            <h2>{describedProjects}</h2>
+            <p>With Description</p>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon orange">
+              <FilePlus size={24} />
+            </div>
+            <h2>{undescribedProjects}</h2>
+            <p>Without Description</p>
+          </div>
         </section>
-      )}
 
-      {projectError && (
-        <p role="alert" style={{ color: "red" }}>
-          {projectError}
-        </p>
-      )}
+        {/* Error message */}
 
-      {success && (
-        <p role="status" style={{ color: "green" }}>
-          {success}
-        </p>
-      )}
+        {projectError && (
+          <p role="alert" style={{ color: "red" }}>
+            {projectError}
+          </p>
+        )}
 
-      <section style={styles.card}>
-        <h2>
-          {editingId
-            ? "Edit Project"
-            : "Create New Project"}
-        </h2>
+        {/* Success message */}
 
-        <form onSubmit={handleSaveProject}>
-          <input
-            type="text"
-            placeholder="Project Name"
-            aria-label="Project Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={styles.input}
-            disabled={busy}
-            required
-          />
+        {success && (
+          <p role="status" style={{ color: "green" }}>
+            {success}
+          </p>
+        )}
 
-          <textarea
-            placeholder="Project Description"
-            aria-label="Project Description"
-            value={description}
-            onChange={(e) =>
-              setDescription(e.target.value)
-            }
-            disabled={busy}
-            style={{
-              ...styles.input,
-              minHeight: "100px"
-            }}
-          />
+        {/* Create and edit project form */}
 
-          <div style={styles.actions}>
-            <button
-              type="submit"
-              disabled={busy || !user}
+        <section style={styles.card}>
+          <h2>{editingId ? "Edit Project" : "Create New Project"}</h2>
+
+          <form onSubmit={handleSaveProject}>
+            <input
+              type="text"
+              placeholder="Project Name"
+              aria-label="Project Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              style={styles.input}
+              disabled={busy}
+              required
+            />
+
+            <textarea
+              placeholder="Project Description"
+              aria-label="Project Description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={busy}
               style={{
-                ...styles.button,
-                opacity: busy ? 0.6 : 1
+                ...styles.input,
+                minHeight: "100px",
               }}
-            >
-              {saving
-                ? "Saving..."
-                : editingId
-                ? "Update Project"
-                : "Create Project"}
-            </button>
+            />
 
-            {editingId && (
+            <div style={styles.actions}>
               <button
-                type="button"
-                onClick={handleCancelEdit}
-                disabled={busy}
+                type="submit"
+                disabled={busy || !user}
                 style={{
                   ...styles.button,
-                  backgroundColor: "#64748b"
+                  opacity: busy ? 0.6 : 1,
                 }}
               >
-                Cancel
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Update Project"
+                    : "Create Project"}
               </button>
-            )}
+
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  disabled={busy}
+                  style={{
+                    ...styles.button,
+                    backgroundColor: "#64748b",
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+
+        {/* Project list */}
+
+        <section className="projects-section">
+          <div className="projects-header">
+            <div>
+              <h2>My Projects</h2>
+              <p>Manage and track your projects.</p>
+            </div>
+
+            <span className="project-count">{projects.length} Projects</span>
           </div>
-        </form>
-      </section>
 
-      <section>
-        <h2>My Projects ({projects.length})</h2>
+          {projects.length === 0 ? (
+            <div className="empty-projects">
+              <FolderOpen size={48} />
+              <h3>No projects yet</h3>
+              <p>Create your first project to get started.</p>
+            </div>
+          ) : (
+            <div className="projects-grid">
+              {projects.map((project) => (
+                <article key={project._id} className="project-card">
+                  <div className="project-card-top">
+                    <div className="project-card-icon">
+                      <FolderOpen size={26} />
+                    </div>
 
-        {projects.length === 0 ? (
-          <p>No projects yet. Create your first project!</p>
-        ) : (
-          <div style={styles.grid}>
-            {projects.map((project) => (
-              <article
-                key={project._id}
-                style={{
-                  ...styles.card,
-                  marginBottom: 0
-                }}
-              >
-                <h3>{project.name}</h3>
+                    <span className="project-status">
+                      {project.status || "Project"}
+                    </span>
+                  </div>
 
-                <p>
-                  {project.description ||
-                    "No description provided."}
-                </p>
+                  <h3>{project.name}</h3>
 
-                <p>
-                  <strong>Status:</strong>{" "}
-                  {project.status || "Not specified"}
-                </p>
+                  <p className="project-description">
+                    {project.description || "No description provided."}
+                  </p>
 
-                <div style={styles.actions}>
-                  <button
-  type="button"
-  onClick={() => navigate(`/projects/${project._id}/tasks`)}
-  disabled={busy}
-  style={{
-    ...styles.button,
-    backgroundColor: "#16a34a"
-  }}
->
-  View Tasks
-</button>
-                  <button
-                    onClick={() =>
-                      handleEditProject(project)
-                    }
-                    disabled={busy}
-                    style={{
-                      ...styles.button,
-                      backgroundColor: "#2563eb"
-                    }}
-                  >
-                    Edit
-                  </button>
+                  <div className="project-card-actions">
+                    <button
+                      type="button"
+                      className="view-tasks-btn"
+                      onClick={() => navigate(`/projects/${project._id}/tasks`)}
+                      disabled={busy}
+                    >
+                      <ListTodo size={18} />
+                      View Tasks
+                    </button>
 
-                  <button
-                    onClick={() =>
-                      handleDeleteProject(project._id)
-                    }
-                    disabled={busy}
-                    style={{
-                      ...styles.button,
-                      backgroundColor: "#dc2626"
-                    }}
-                  >
-                    {deletingId === project._id
-                      ? "Deleting..."
-                      : "Delete"}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+                    <button
+                      type="button"
+                      className="edit-project-btn"
+                      title="Edit Project"
+                      aria-label="Edit Project"
+                      onClick={() => handleEditProject(project)}
+                      disabled={busy}
+                    >
+                      <Pencil size={18} />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="delete-project-btn"
+                      title="Delete Project"
+                      aria-label="Delete Project"
+                      onClick={() => handleDeleteProject(project._id)}
+                      disabled={busy}
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

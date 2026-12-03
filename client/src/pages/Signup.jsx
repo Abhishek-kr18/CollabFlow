@@ -1,7 +1,21 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
+import {
+  Layers,
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  CircleCheck,
+  LoaderCircle,
+  AlertCircle,
+} from "lucide-react";
+
 import api from "../services/api";
+import "./Auth.css";
 
 function Signup() {
   const navigate = useNavigate();
@@ -9,33 +23,50 @@ function Signup() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    password: ""
+    password: "",
   });
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!formData.name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      await api.post("/auth/signup", formData);
+      await api.post("/auth/signup", {
+        ...formData,
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+      });
 
       alert("Account created successfully!");
-      navigate("/login");
+
+      navigate("/login", { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Something went wrong. Please try again."
+          "Something went wrong. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -43,97 +74,200 @@ function Signup() {
   };
 
   return (
-    <div style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.form}>
-        <h1>CollabFlow</h1>
-        <h2>Create Account</h2>
+    <div className="auth-page">
+      {/* Left Branding Section */}
 
-        {error && <p style={styles.error}>{error}</p>}
+      <div className="auth-branding">
+        <div className="auth-logo">
+          <Layers size={36} />
+          <h2>CollabFlow</h2>
+        </div>
 
-        <input
-          type="text"
-          name="name"
-          placeholder="Full Name"
-          value={formData.name}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+        <div className="auth-brand-content">
+          <span className="auth-tagline">BUILD. ORGANIZE. ACHIEVE.</span>
 
-        <input
-          type="email"
-          name="email"
-          placeholder="Email Address"
-          value={formData.email}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+          <h1>
+            Turn your ideas
+            <br />
+            into achievements.
+          </h1>
 
-        <input
-          type="password"
-          name="password"
-          placeholder="Password (minimum 8 characters)"
-          value={formData.password}
-          onChange={handleChange}
-          minLength={8}
-          required
-          style={styles.input}
-        />
+          <p>
+            Create your workspace and experience a smarter way to manage
+            projects, organize tasks and achieve your goals.
+          </p>
 
-        <button
-          type="submit"
-          disabled={loading}
-          style={styles.button}
-        >
-          {loading ? "Creating Account..." : "Sign Up"}
-        </button>
+          <div className="auth-features">
+            <div className="auth-feature">
+              <CircleCheck size={22} />
+              <span>Organize Your Projects</span>
+            </div>
 
-        <p>
-          Already have an account?{" "}
-          <Link to="/login">Login</Link>
-        </p>
-      </form>
+            <div className="auth-feature">
+              <CircleCheck size={22} />
+              <span>Manage Tasks Effortlessly</span>
+            </div>
+
+            <div className="auth-feature">
+              <CircleCheck size={22} />
+              <span>Track Your Project Progress</span>
+            </div>
+
+            <div className="auth-feature">
+              <CircleCheck size={22} />
+              <span>Access Your Personal Workspace</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="auth-footer">
+          © {new Date().getFullYear()} CollabFlow. All rights reserved.
+        </div>
+      </div>
+
+      {/* Right Signup Section */}
+
+      <div className="auth-form-section">
+        <div className="auth-form-container">
+          <div className="auth-mobile-logo">
+            <Layers size={30} />
+            <h2>CollabFlow</h2>
+          </div>
+
+          <div className="auth-heading">
+            <h1>Create your account</h1>
+
+            <p>
+              Get started with CollabFlow and build your productivity workspace.
+            </p>
+          </div>
+
+          {/* Error Message */}
+
+          {error && (
+            <div className="auth-error" role="alert">
+              <AlertCircle size={20} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {/* Full Name */}
+
+            <div className="auth-field">
+              <label htmlFor="name">Full Name</label>
+
+              <div className="auth-input-wrapper">
+                <User size={20} className="auth-input-icon" />
+
+                <input
+                  id="name"
+                  type="text"
+                  name="name"
+                  placeholder="Enter your full name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  autoComplete="name"
+                  disabled={loading}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Email Address */}
+
+            <div className="auth-field">
+              <label htmlFor="email">Email Address</label>
+
+              <div className="auth-input-wrapper">
+                <Mail size={20} className="auth-input-icon" />
+
+                <input
+                  id="email"
+                  type="email"
+                  name="email"
+                  placeholder="Enter your email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  disabled={loading}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+
+            <div className="auth-field">
+              <label htmlFor="password">Password</label>
+
+              <div className="auth-input-wrapper">
+                <Lock size={20} className="auth-input-icon" />
+
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  placeholder="Create a password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
+                  minLength={8}
+                  disabled={loading}
+                  required
+                />
+
+                <button
+                  type="button"
+                  className="auth-password-toggle"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
+
+              <p id="password-hint" className="auth-password-hint">
+                Password must contain at least 8 characters.
+              </p>
+            </div>
+
+            {/* Signup Button */}
+
+            <button
+              type="submit"
+              className="auth-submit-btn"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <LoaderCircle size={20} className="auth-spinner" />
+                  Creating Account...
+                </>
+              ) : (
+                <>
+                  Create Account
+                  <ArrowRight size={20} />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Login Link */}
+
+          <p className="auth-switch">
+            Already have an account? <Link to="/login">Sign In</Link>
+          </p>
+
+          <div className="auth-security">
+            <Lock size={15} />
+            <span>Create your personal CollabFlow workspace.</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#f1f5f9"
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "15px",
-    padding: "35px",
-    width: "350px",
-    maxWidth: "90%",
-    background: "white",
-    borderRadius: "12px",
-    boxShadow: "0 8px 24px rgba(0,0,0,0.1)",
-    color: "#111827"
-  },
-  input: {
-    padding: "12px",
-    border: "1px solid #ccc",
-    borderRadius: "6px"
-  },
-  button: {
-    padding: "12px",
-    background: "#2563eb",
-    color: "white",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer"
-  },
-  error: {
-    color: "#dc2626"
-  }
-};
 
 export default Signup;
