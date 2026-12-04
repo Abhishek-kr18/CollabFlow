@@ -21,6 +21,27 @@ const projectSchema = new mongoose.Schema(
       required: true
     },
 
+    members: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+          required: true
+        },
+
+        role: {
+          type: String,
+          enum: ["admin", "member"],
+          default: "member"
+        },
+
+        joinedAt: {
+          type: Date,
+          default: Date.now
+        }
+      }
+    ],
+
     status: {
       type: String,
       enum: ["active", "completed"],

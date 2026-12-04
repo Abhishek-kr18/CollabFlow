@@ -515,3 +515,65 @@
   font-size: 14px;
   color: #64748b;
 }
+/* MANAGE TEAM BUTTON */
+
+.manage-team-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #e0e7ff;
+  color: #4f46e5;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.manage-team-btn:not(:disabled):hover {
+  background: #4f46e5;
+  color: white;
+}
+
+.manage-team-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Project role badges */
+
+.project-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-role {
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.owner-role {
+  background-color: #e0e7ff;
+  color: #4f46e5;
+}
+
+.member-role {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+@media (max-width: 480px) {
+  .project-badges {
+    justify-content: flex-end;
+  }
+
+  .project-card-actions {
+    flex-wrap: wrap;
+  }
+}

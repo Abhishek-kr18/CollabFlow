@@ -1,15 +1,14 @@
-import Sidebar from "../components/Sidebar";
-import "./Dashboard.css";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Sidebar from "../components/Sidebar";
 import api from "../services/api";
+import "./Dashboard.css";
 
 import {
   FolderOpen,
   FileText,
   FilePlus,
-  FolderPlus,
-  Plus,
+  Users,
   Pencil,
   Trash2,
   ListTodo,
@@ -54,10 +53,11 @@ function Dashboard() {
           Authorization: `Bearer ${token}`,
         };
 
-        const [profileResponse, projectsResponse] = await Promise.all([
-          api.get("/auth/profile", { headers }),
-          api.get("/projects", { headers }),
-        ]);
+        const [profileResponse, projectsResponse] =
+          await Promise.all([
+            api.get("/auth/profile", { headers }),
+            api.get("/projects", { headers }),
+          ]);
 
         if (!active) return;
 
@@ -116,21 +116,32 @@ function Dashboard() {
       };
 
       if (editingId) {
-        const response = await api.put(`/projects/${editingId}`, projectData, {
-          headers,
-        });
+        const response = await api.put(
+          `/projects/${editingId}`,
+          projectData,
+          { headers }
+        );
 
         setProjects((previous) =>
           previous.map((project) =>
-            project._id === editingId ? response.data.project : project,
-          ),
+            project._id === editingId
+              ? response.data.project
+              : project
+          )
         );
 
         setSuccess("Project updated successfully!");
       } else {
-        const response = await api.post("/projects", projectData, { headers });
+        const response = await api.post(
+          "/projects",
+          projectData,
+          { headers }
+        );
 
-        setProjects((previous) => [response.data.project, ...previous]);
+        setProjects((previous) => [
+          response.data.project,
+          ...previous,
+        ]);
 
         setSuccess("Project created successfully!");
       }
@@ -144,10 +155,29 @@ function Dashboard() {
         return;
       }
 
-      setProjectError(err.response?.data?.message || "Failed to save project.");
+      setProjectError(
+        err.response?.data?.message ||
+          "Failed to save project."
+      );
     } finally {
       setSaving(false);
     }
+  };
+
+  // Check whether logged-in user owns the project
+  const isProjectOwner = (project) => {
+    const userId = user?._id || user?.id;
+
+    const ownerId =
+      project.owner?._id ||
+      project.owner?.id ||
+      project.owner;
+
+    return Boolean(
+      userId &&
+        ownerId &&
+        String(userId) === String(ownerId)
+    );
   };
 
   // Edit project
@@ -176,7 +206,7 @@ function Dashboard() {
   // Delete project
   const handleDeleteProject = async (projectId) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this project?",
+      "Are you sure you want to delete this project?"
     );
 
     if (!confirmed) return;
@@ -200,7 +230,9 @@ function Dashboard() {
       });
 
       setProjects((previous) =>
-        previous.filter((project) => project._id !== projectId),
+        previous.filter(
+          (project) => project._id !== projectId
+        )
       );
 
       if (editingId === projectId) {
@@ -215,7 +247,8 @@ function Dashboard() {
       }
 
       setProjectError(
-        err.response?.data?.message || "Failed to delete project.",
+        err.response?.data?.message ||
+          "Failed to delete project."
       );
     } finally {
       setDeletingId(null);
@@ -271,7 +304,8 @@ function Dashboard() {
 
     grid: {
       display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+      gridTemplateColumns:
+        "repeat(auto-fit, minmax(250px, 1fr))",
       gap: "16px",
     },
 
@@ -287,11 +321,12 @@ function Dashboard() {
 
   const totalProjects = projects.length;
 
-  const describedProjects = projects.filter((project) =>
-    project.description?.trim(),
+  const describedProjects = projects.filter(
+    (project) => project.description?.trim()
   ).length;
 
-  const undescribedProjects = totalProjects - describedProjects;
+  const undescribedProjects =
+    totalProjects - describedProjects;
 
   // Loading screen
   if (loading) {
@@ -308,6 +343,8 @@ function Dashboard() {
       <Sidebar />
 
       <main className="dashboard-content">
+        {/* Dashboard header */}
+
         <header className="dashboard-header">
           <div>
             <h1>Dashboard</h1>
@@ -328,26 +365,33 @@ function Dashboard() {
           )}
         </header>
 
+        {/* Error message */}
+
         {error && (
           <p role="alert" style={{ color: "red" }}>
             {error}
           </p>
         )}
 
-        {/* User profile */}
+        {/* Welcome banner */}
 
         {user && (
           <section className="welcome-banner">
             <h2>Welcome back, {user.name}!</h2>
-            <p>Organize your work and bring your ideas to life.</p>
+            <p>
+              Organize your work and bring your ideas to life.
+            </p>
           </section>
         )}
+
+        {/* Dashboard statistics */}
 
         <section className="stats-grid">
           <div className="stat-card">
             <div className="stat-icon purple">
               <FolderOpen size={24} />
             </div>
+
             <h2>{totalProjects}</h2>
             <p>Total Projects</p>
           </div>
@@ -356,6 +400,7 @@ function Dashboard() {
             <div className="stat-icon green">
               <FileText size={24} />
             </div>
+
             <h2>{describedProjects}</h2>
             <p>With Description</p>
           </div>
@@ -364,12 +409,13 @@ function Dashboard() {
             <div className="stat-icon orange">
               <FilePlus size={24} />
             </div>
+
             <h2>{undescribedProjects}</h2>
             <p>Without Description</p>
           </div>
         </section>
 
-        {/* Error message */}
+        {/* Project error message */}
 
         {projectError && (
           <p role="alert" style={{ color: "red" }}>
@@ -388,7 +434,9 @@ function Dashboard() {
         {/* Create and edit project form */}
 
         <section style={styles.card}>
-          <h2>{editingId ? "Edit Project" : "Create New Project"}</h2>
+          <h2>
+            {editingId ? "Edit Project" : "Create New Project"}
+          </h2>
 
           <form onSubmit={handleSaveProject}>
             <input
@@ -406,7 +454,9 @@ function Dashboard() {
               placeholder="Project Description"
               aria-label="Project Description"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) =>
+                setDescription(e.target.value)
+              }
               disabled={busy}
               style={{
                 ...styles.input,
@@ -426,8 +476,8 @@ function Dashboard() {
                 {saving
                   ? "Saving..."
                   : editingId
-                    ? "Update Project"
-                    : "Create Project"}
+                  ? "Update Project"
+                  : "Create Project"}
               </button>
 
               {editingId && (
@@ -456,7 +506,9 @@ function Dashboard() {
               <p>Manage and track your projects.</p>
             </div>
 
-            <span className="project-count">{projects.length} Projects</span>
+            <span className="project-count">
+              {projects.length} Projects
+            </span>
           </div>
 
           {projects.length === 0 ? (
@@ -467,59 +519,118 @@ function Dashboard() {
             </div>
           ) : (
             <div className="projects-grid">
-              {projects.map((project) => (
-                <article key={project._id} className="project-card">
-                  <div className="project-card-top">
-                    <div className="project-card-icon">
-                      <FolderOpen size={26} />
+              {projects.map((project) => {
+                const isOwner = isProjectOwner(project);
+
+                return (
+                  <article
+                    key={project._id}
+                    className="project-card"
+                  >
+                    <div className="project-card-top">
+                      <div className="project-card-icon">
+                        <FolderOpen size={26} />
+                      </div>
+
+                      {/* Status and role badges */}
+
+                      <div className="project-badges">
+                        <span className="project-status">
+                          {project.status || "Project"}
+                        </span>
+
+                        <span
+                          className={`project-role ${
+                            isOwner
+                              ? "owner-role"
+                              : "member-role"
+                          }`}
+                        >
+                          {isOwner ? "Owner" : "Member"}
+                        </span>
+                      </div>
                     </div>
 
-                    <span className="project-status">
-                      {project.status || "Project"}
-                    </span>
-                  </div>
+                    <h3>{project.name}</h3>
 
-                  <h3>{project.name}</h3>
+                    <p className="project-description">
+                      {project.description ||
+                        "No description provided."}
+                    </p>
 
-                  <p className="project-description">
-                    {project.description || "No description provided."}
-                  </p>
+                    <div className="project-card-actions">
+                      {/* View tasks - Owner and Member */}
 
-                  <div className="project-card-actions">
-                    <button
-                      type="button"
-                      className="view-tasks-btn"
-                      onClick={() => navigate(`/projects/${project._id}/tasks`)}
-                      disabled={busy}
-                    >
-                      <ListTodo size={18} />
-                      View Tasks
-                    </button>
+                      <button
+                        type="button"
+                        className="view-tasks-btn"
+                        onClick={() =>
+                          navigate(
+                            `/projects/${project._id}/tasks`
+                          )
+                        }
+                        disabled={busy}
+                      >
+                        <ListTodo size={18} />
+                        View Tasks
+                      </button>
 
-                    <button
-                      type="button"
-                      className="edit-project-btn"
-                      title="Edit Project"
-                      aria-label="Edit Project"
-                      onClick={() => handleEditProject(project)}
-                      disabled={busy}
-                    >
-                      <Pencil size={18} />
-                    </button>
+                      {/* Edit project - Owner only */}
 
-                    <button
-                      type="button"
-                      className="delete-project-btn"
-                      title="Delete Project"
-                      aria-label="Delete Project"
-                      onClick={() => handleDeleteProject(project._id)}
-                      disabled={busy}
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                </article>
-              ))}
+                      {isOwner && (
+                        <button
+                          type="button"
+                          className="edit-project-btn"
+                          title="Edit Project"
+                          aria-label="Edit Project"
+                          onClick={() =>
+                            handleEditProject(project)
+                          }
+                          disabled={busy}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      )}
+
+                      {/* Manage or view team */}
+
+                      <button
+                        type="button"
+                        className="manage-team-btn"
+                        onClick={() =>
+                          navigate(
+                            `/projects/${project._id}/team`
+                          )
+                        }
+                        disabled={busy}
+                      >
+                        <Users size={18} />
+
+                        {isOwner
+                          ? "Manage Team"
+                          : "View Team"}
+                      </button>
+
+                      {/* Delete project - Owner only */}
+
+                      {isOwner && (
+                        <button
+                          type="button"
+                          className="delete-project-btn"
+                          title="Delete Project"
+                          aria-label="Delete Project"
+                          onClick={() =>
+                            handleDeleteProject(project._id)
+                          }
+                          disabled={busy}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

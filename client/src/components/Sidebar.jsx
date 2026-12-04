@@ -8,11 +8,18 @@ import {
   LogOut,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import {
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
+
 import "./Sidebar.css";
 
 function Sidebar() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const currentPath = location.pathname;
 
   const handleLogout = () => {
     sessionStorage.removeItem("token");
@@ -29,37 +36,62 @@ function Sidebar() {
       <p className="sidebar-label">WORKSPACE</p>
 
       <nav className="sidebar-menu">
+
+        {/* DASHBOARD */}
+
         <button
-          className="sidebar-link active"
+          className={`sidebar-link ${
+            currentPath === "/dashboard" ? "active" : ""
+          }`}
           onClick={() => navigate("/dashboard")}
         >
           <LayoutDashboard size={20} />
           Dashboard
         </button>
 
+        {/* PROJECTS */}
+
         <button
-          className="sidebar-link"
+          className={`sidebar-link ${
+            currentPath.startsWith("/projects")
+              ? "active"
+              : ""
+          }`}
           onClick={() => navigate("/dashboard")}
         >
           <FolderOpen size={20} />
           Projects
         </button>
 
-        <button className="sidebar-link" disabled>
+        {/* MY TASKS */}
+
+        <button
+          className={`sidebar-link ${
+            currentPath === "/my-tasks" ? "active" : ""
+          }`}
+          onClick={() => navigate("/my-tasks")}
+        >
           <ListTodo size={20} />
           My Tasks
         </button>
+
+        {/* TEAM */}
 
         <button className="sidebar-link" disabled>
           <Users size={20} />
           Team
         </button>
 
+        {/* SETTINGS */}
+
         <button className="sidebar-link" disabled>
           <Settings size={20} />
           Settings
         </button>
+
       </nav>
+
+      {/* LOGOUT */}
 
       <button
         className="sidebar-logout"

@@ -1,9 +1,9 @@
 const express = require("express");
 
-
 const {
   createTask,
   getTasks,
+  getMyTasks,
   updateTask,
   deleteTask
 } = require("../controllers/taskController");
@@ -12,19 +12,22 @@ const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// All task routes require authentication
+// PROTECT ALL TASK ROUTES
 router.use(protect);
 
-// Create a task inside a project
+// GET MY ASSIGNED TASKS
+router.get("/my-tasks", getMyTasks);
+
+// CREATE TASK
 router.post("/project/:projectId", createTask);
 
-// Get all tasks of a project
+// GET PROJECT TASKS
 router.get("/project/:projectId", getTasks);
 
-// Update a task
+// UPDATE TASK
 router.put("/:taskId", updateTask);
 
-// Delete a task
+// DELETE TASK
 router.delete("/:taskId", deleteTask);
 
 module.exports = router;

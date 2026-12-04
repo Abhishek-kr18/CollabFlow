@@ -1,4 +1,3 @@
-
 import {
   ArrowLeft,
   Plus,
@@ -11,6 +10,7 @@ import {
   Pencil,
   Trash2,
   GripVertical,
+  User,
 } from "lucide-react";
 
 import "./ProjectTasks.css";
@@ -23,19 +23,71 @@ function ProjectTasks() {
   const navigate = useNavigate();
 
   const [tasks, setTasks] = useState([]);
+  const [user, setUser] = useState(null);
+  const [owner, setOwner] = useState(null);
+  const [members, setMembers] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("medium");
   const [dueDate, setDueDate] = useState("");
+  const [assignedTo, setAssignedTo] = useState("");
+
   const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
 
-  // Fetch project tasks
+  // Get user ID
+  const getId = (value) => {
+    if (!value) return "";
+    return String(value._id || value.id || value);
+  };
+
+  // Check project ownership
+  const currentUserId = getId(user);
+
+  const isOwner = Boolean(
+    currentUserId &&
+    owner &&
+    currentUserId === getId(owner)
+  );
+
+  // Check whether user can update task status
+  const canUpdateStatus = (task) => {
+    return (
+      isOwner ||
+      Boolean(
+        currentUserId &&
+        currentUserId === getId(task.assignedTo)
+      )
+    );
+  };
+
+  // Prepare assignment options
+  const assignmentOptions = [
+    owner,
+    ...members.map((member) => member.user || member),
+  ]
+    .filter((member) => member && getId(member))
+    .filter(
+      (member, index, array) =>
+        array.findIndex(
+          (item) => getId(item) === getId(member)
+        ) === index
+    );
+
+  // Fetch tasks, profile and project members
   useEffect(() => {
-    const fetchTasks = async () => {
+    let active = true;
+
+    const fetchData = async () => {
       const token = sessionStorage.getItem("token");
 
       if (!token) {
@@ -43,73 +95,178 @@ function ProjectTasks() {
         return;
       }
 
-      try {
-        const response = await api.get(
-          `/tasks/project/${projectId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+      setLoading(true);
+      setError("");
+      setSuccess("");
+      setTasks([]);
+      setOwner(null);
+      setMembers([]);
+      setUser(null);
+      setEditingId(null);
+      setAssignedTo("");
+      setTitle("");
+      setDescription("");
+      setPriority("medium");
+      setDueDate("");
 
-        setTasks(response.data.tasks);
+      try {
+        const config = {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        };
+
+        const [
+          tasksResponse,
+          profileResponse,
+          membersResponse,
+        ] = await Promise.all([
+          api.get(
+            `/tasks/project/${projectId}`,
+            config
+          ),
+          api.get("/auth/profile", config),
+          api.get(
+            `/projects/${projectId}/members`,
+            config
+          ),
+        ]);
+
+        if (!active) return;
+
+        setTasks(tasksResponse.data.tasks || []);
+        setUser(profileResponse.data.user);
+        setOwner(membersResponse.data.owner);
+        setMembers(membersResponse.data.members || []);
       } catch (err) {
+        if (!active) return;
+
+        if (err.response?.status === 401) {
+          sessionStorage.removeItem("token");
+          navigate("/login");
+          return;
+        }
+
         setError(
           err.response?.data?.message ||
-            "Failed to fetch tasks"
+            "Failed to fetch project details"
         );
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchTasks();
+    fetchData();
+
+    return () => {
+      active = false;
+    };
   }, [projectId, navigate]);
 
-  // Create task
-  const createTask = async (e) => {
+  // Reset task form
+  const resetForm = () => {
+    setTitle("");
+    setDescription("");
+    setPriority("medium");
+    setDueDate("");
+    setAssignedTo("");
+    setEditingId(null);
+  };
+
+  // Create or edit task
+  const saveTask = async (e) => {
     e.preventDefault();
+
+    if (!isOwner || saving || updatingId) return;
+
+    if (!title.trim()) {
+      setError("Task title is required");
+      return;
+    }
+
     setError("");
+    setSuccess("");
     setSaving(true);
 
     try {
       const token = sessionStorage.getItem("token");
 
-      const response = await api.post(
-        `/tasks/project/${projectId}`,
-        {
-          title: title.trim(),
-          description,
-          priority,
-          dueDate: dueDate || null,
+      const config = {
+        headers: {
+          Authorization: `Bearer ${token}`,
         },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      };
 
-      setTasks((prev) => [response.data.task, ...prev]);
+      const taskData = {
+        title: title.trim(),
+        description,
+        priority,
+        dueDate: dueDate || null,
+        assignedTo: assignedTo || null,
+      };
 
-      setTitle("");
-      setDescription("");
-      setPriority("medium");
-      setDueDate("");
+      if (editingId) {
+        const response = await api.put(
+          `/tasks/${editingId}`,
+          taskData,
+          config
+        );
+
+        setTasks((prev) =>
+          prev.map((task) =>
+            task._id === editingId
+              ? response.data.task
+              : task
+          )
+        );
+
+        setSuccess("Task updated successfully");
+      } else {
+        const response = await api.post(
+          `/tasks/project/${projectId}`,
+          taskData,
+          config
+        );
+
+        setTasks((prev) => [
+          response.data.task,
+          ...prev,
+        ]);
+
+        setSuccess("Task created successfully");
+      }
+
+      resetForm();
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to create task"
+          "Failed to save task"
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // Update task
+  // Update task status
   const updateTask = async (taskId, updates) => {
+    const task = tasks.find(
+      (item) => item._id === taskId
+    );
+
+    if (
+      !task ||
+      !canUpdateStatus(task) ||
+      saving ||
+      updatingId
+    ) {
+      return;
+    }
+
     setError("");
+    setSuccess("");
+    setUpdatingId(taskId);
 
     try {
       const token = sessionStorage.getItem("token");
@@ -131,16 +288,22 @@ function ProjectTasks() {
             : task
         )
       );
+
+      setSuccess("Task status updated successfully");
     } catch (err) {
       setError(
         err.response?.data?.message ||
           "Failed to update task"
       );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   // Delete task
   const deleteTask = async (taskId) => {
+    if (!isOwner || saving || updatingId) return;
+
     const confirmed = window.confirm(
       "Are you sure you want to delete this task?"
     );
@@ -148,6 +311,8 @@ function ProjectTasks() {
     if (!confirmed) return;
 
     setError("");
+    setSuccess("");
+    setUpdatingId(taskId);
 
     try {
       const token = sessionStorage.getItem("token");
@@ -161,39 +326,66 @@ function ProjectTasks() {
       setTasks((prev) =>
         prev.filter((task) => task._id !== taskId)
       );
+
+      if (editingId === taskId) {
+        resetForm();
+      }
+
+      setSuccess("Task deleted successfully");
     } catch (err) {
       setError(
         err.response?.data?.message ||
           "Failed to delete task"
       );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
-  // Edit task
+  // Edit task using existing form
   const editTask = (task) => {
-    const newTitle = window.prompt(
-      "Enter task title:",
-      task.title
+    if (!isOwner || saving || updatingId) return;
+
+    setEditingId(task._id);
+    setTitle(task.title);
+    setDescription(task.description || "");
+    setPriority(task.priority || "medium");
+
+    setDueDate(
+      task.dueDate
+        ? task.dueDate.slice(0, 10)
+        : ""
     );
 
-    if (!newTitle || !newTitle.trim()) return;
+    setAssignedTo(getId(task.assignedTo));
 
-    const newDescription = window.prompt(
-      "Enter task description:",
-      task.description
-    );
+    setError("");
+    setSuccess("");
 
-    if (newDescription === null) return;
-
-    updateTask(task._id, {
-      title: newTitle.trim(),
-      description: newDescription,
-    });
+    document
+      .getElementById("task-form")
+      ?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
   };
 
   // Drag and drop
-  const handleDragStart = (e, taskId) => {
-    e.dataTransfer.setData("text/plain", taskId);
+  const handleDragStart = (e, task) => {
+    if (
+      !canUpdateStatus(task) ||
+      saving ||
+      updatingId
+    ) {
+      e.preventDefault();
+      return;
+    }
+
+    e.dataTransfer.setData(
+      "text/plain",
+      task._id
+    );
+
     e.dataTransfer.effectAllowed = "move";
   };
 
@@ -205,13 +397,18 @@ function ProjectTasks() {
   const handleDrop = (e, newStatus) => {
     e.preventDefault();
 
-    const taskId = e.dataTransfer.getData("text/plain");
+    const taskId =
+      e.dataTransfer.getData("text/plain");
 
     const task = tasks.find(
       (task) => task._id === taskId
     );
 
-    if (task && task.status !== newStatus) {
+    if (
+      task &&
+      canUpdateStatus(task) &&
+      task.status !== newStatus
+    ) {
       updateTask(taskId, {
         status: newStatus,
       });
@@ -226,6 +423,9 @@ function ProjectTasks() {
       task.title.toLowerCase().includes(query) ||
       (task.description || "")
         .toLowerCase()
+        .includes(query) ||
+      (task.assignedTo?.name || "")
+        .toLowerCase()
         .includes(query);
 
     const matchesPriority =
@@ -239,13 +439,15 @@ function ProjectTasks() {
     (task) => task.status === "todo"
   );
 
-  const filteredInProgressTasks = filteredTasks.filter(
-    (task) => task.status === "in-progress"
-  );
+  const filteredInProgressTasks =
+    filteredTasks.filter(
+      (task) => task.status === "in-progress"
+    );
 
-  const filteredCompletedTasks = filteredTasks.filter(
-    (task) => task.status === "completed"
-  );
+  const filteredCompletedTasks =
+    filteredTasks.filter(
+      (task) => task.status === "completed"
+    );
 
   // Task statistics
   const todoTasks = tasks.filter(
@@ -264,12 +466,12 @@ function ProjectTasks() {
     tasks.length === 0
       ? 0
       : Math.round(
-          (completedTasks.length / tasks.length) * 100
+          (completedTasks.length / tasks.length) *
+            100
         );
 
   return (
     <div className="task-page">
-
       {/* Back Button */}
 
       <button
@@ -284,15 +486,57 @@ function ProjectTasks() {
 
       <header className="task-header">
         <h1>Project Task Management</h1>
-        <p>Organize, manage and track your tasks.</p>
+
+        <p>
+          Organize, manage and track your tasks.
+        </p>
+
+        {!loading && user && owner && (
+          <span
+            className={`task-role-badge ${
+              isOwner
+                ? "task-owner-role"
+                : "task-member-role"
+            }`}
+          >
+            <User size={15} />
+            {isOwner
+              ? "Project Owner"
+              : "Team Member"}
+          </span>
+        )}
       </header>
+
+      {/* Messages */}
+
+      {error && (
+        <p className="task-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {success && (
+        <p className="task-success" role="status">
+          {success}
+        </p>
+      )}
 
       {/* Statistics Cards */}
 
       <div className="task-stats">
         {[
-          ["Total Tasks", tasks.length, Layers, "purple"],
-          ["To Do", todoTasks.length, Circle, "gray"],
+          [
+            "Total Tasks",
+            tasks.length,
+            Layers,
+            "purple",
+          ],
+          [
+            "To Do",
+            todoTasks.length,
+            Circle,
+            "gray",
+          ],
           [
             "In Progress",
             inProgressTasks.length,
@@ -307,7 +551,9 @@ function ProjectTasks() {
           ],
         ].map(([label, count, Icon, color]) => (
           <div className="task-stat" key={label}>
-            <div className={`task-stat-icon ${color}`}>
+            <div
+              className={`task-stat-icon ${color}`}
+            >
               <Icon size={24} />
             </div>
 
@@ -322,7 +568,10 @@ function ProjectTasks() {
       <section className="task-panel">
         <div className="task-progress-heading">
           <h2>Project Progress</h2>
-          <strong>{progressPercentage}%</strong>
+
+          <strong>
+            {progressPercentage}%
+          </strong>
         </div>
 
         <div
@@ -341,78 +590,171 @@ function ProjectTasks() {
         </div>
 
         <p>
-          {completedTasks.length} of {tasks.length} tasks
-          completed
+          {completedTasks.length} of {tasks.length}{" "}
+          tasks completed
         </p>
       </section>
 
-      {/* Create Task Form */}
+      {/* Create and Edit Task Form - Owner Only */}
 
-      <form
-        className="task-panel task-form"
-        onSubmit={createTask}
-      >
-        <h2>Create New Task</h2>
+      {!loading && isOwner && (
+        <form
+          id="task-form"
+          className="task-panel task-form"
+          onSubmit={saveTask}
+        >
+          <h2>
+            {editingId
+              ? "Edit Task"
+              : "Create New Task"}
+          </h2>
 
-        <label>
-          Task Title
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Enter task title"
-            required
-          />
-        </label>
-
-        <label>
-          Description
-          <textarea
-            value={description}
-            onChange={(e) =>
-              setDescription(e.target.value)
-            }
-            placeholder="Enter task description"
-            rows={3}
-          />
-        </label>
-
-        <div className="task-form-row">
           <label>
-            Priority
-            <select
-              value={priority}
+            Task Title
+
+            <input
+              type="text"
+              value={title}
               onChange={(e) =>
-                setPriority(e.target.value)
+                setTitle(e.target.value)
+              }
+              placeholder="Enter task title"
+              required
+            />
+          </label>
+
+          <label>
+            Description
+
+            <textarea
+              value={description}
+              onChange={(e) =>
+                setDescription(e.target.value)
+              }
+              placeholder="Enter task description"
+              rows={3}
+            />
+          </label>
+
+          <div className="task-form-row">
+            <label>
+              Priority
+
+              <select
+                value={priority}
+                onChange={(e) =>
+                  setPriority(e.target.value)
+                }
+              >
+                <option value="low">Low</option>
+
+                <option value="medium">
+                  Medium
+                </option>
+
+                <option value="high">High</option>
+              </select>
+            </label>
+
+            <label>
+              Due Date
+
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) =>
+                  setDueDate(e.target.value)
+                }
+              />
+            </label>
+          </div>
+
+          {/* New Assign To Dropdown */}
+
+          <label>
+            Assign To
+
+            <select
+              value={assignedTo}
+              onChange={(e) =>
+                setAssignedTo(e.target.value)
               }
             >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
+              <option value="">
+                Unassigned
+              </option>
+
+              {assignmentOptions.map((member) => (
+                <option
+                  key={getId(member)}
+                  value={getId(member)}
+                >
+                  {member.name ||
+                    member.email ||
+                    "Team Member"}
+
+                  {getId(member) === getId(owner)
+                    ? " (Owner)"
+                    : ""}
+                </option>
+              ))}
             </select>
           </label>
 
-          <label>
-            Due Date
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) =>
-                setDueDate(e.target.value)
-              }
-            />
-          </label>
-        </div>
+          <div className="task-form-buttons">
+            {editingId && (
+              <button
+                type="button"
+                className="task-back"
+                onClick={resetForm}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+            )}
 
-        <button
-          className="task-primary"
-          type="submit"
-          disabled={saving || !title.trim()}
-        >
-          <Plus size={18} />
-          {saving ? "Creating..." : "Create Task"}
-        </button>
-      </form>
+            <button
+              className="task-primary"
+              type="submit"
+              disabled={
+                saving ||
+                Boolean(updatingId) ||
+                !title.trim()
+              }
+            >
+              {editingId ? (
+                <Pencil size={18} />
+              ) : (
+                <Plus size={18} />
+              )}
+
+              {saving
+                ? "Saving..."
+                : editingId
+                ? "Update Task"
+                : "Create Task"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Team Member Information */}
+
+      {!loading && user && owner && !isOwner && (
+        <section className="task-panel member-info">
+          <User size={22} />
+
+          <div>
+            <h3>Team Member Access</h3>
+
+            <p>
+              You can view all project tasks and
+              update the status of tasks assigned
+              to you.
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* Search and Filters */}
 
@@ -422,7 +764,7 @@ function ProjectTasks() {
 
           <input
             aria-label="Search tasks"
-            placeholder="Search tasks..."
+            placeholder="Search tasks or members..."
             value={searchQuery}
             onChange={(e) =>
               setSearchQuery(e.target.value)
@@ -437,10 +779,21 @@ function ProjectTasks() {
             setPriorityFilter(e.target.value)
           }
         >
-          <option value="all">All Priorities</option>
-          <option value="high">High Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="low">Low Priority</option>
+          <option value="all">
+            All Priorities
+          </option>
+
+          <option value="high">
+            High Priority
+          </option>
+
+          <option value="medium">
+            Medium Priority
+          </option>
+
+          <option value="low">
+            Low Priority
+          </option>
         </select>
 
         <button
@@ -455,20 +808,15 @@ function ProjectTasks() {
       </div>
 
       <p className="task-muted">
-        Showing {filteredTasks.length} of {tasks.length} tasks
+        Showing {filteredTasks.length} of{" "}
+        {tasks.length} tasks
       </p>
 
       {loading && <p>Loading tasks...</p>}
 
-      {error && (
-        <p className="task-error" role="alert">
-          {error}
-        </p>
-      )}
-
       {/* Kanban Board */}
 
-      {!loading && (
+      {!loading && user && owner && (
         <div className="kanban-grid">
           {[
             {
@@ -518,7 +866,7 @@ function ProjectTasks() {
 
               {column.items.length === 0 && (
                 <p className="kanban-empty">
-                  No matching tasks. Drop a task here.
+                  No matching tasks.
                 </p>
               )}
 
@@ -528,9 +876,13 @@ function ProjectTasks() {
                 <article
                   className="kanban-card"
                   key={task._id}
-                  draggable
+                  draggable={
+                    canUpdateStatus(task) &&
+                    !saving &&
+                    !updatingId
+                  }
                   onDragStart={(e) =>
-                    handleDragStart(e, task._id)
+                    handleDragStart(e, task)
                   }
                 >
                   <div className="kanban-card-top">
@@ -540,7 +892,9 @@ function ProjectTasks() {
                       {task.priority} priority
                     </span>
 
-                    <GripVertical size={19} />
+                    {canUpdateStatus(task) && (
+                      <GripVertical size={19} />
+                    )}
                   </div>
 
                   <h3>{task.title}</h3>
@@ -549,6 +903,26 @@ function ProjectTasks() {
                     {task.description ||
                       "No description provided."}
                   </p>
+
+                  {/* Assigned Member */}
+
+                  <div className="task-assignee">
+                    <User size={17} />
+
+                    <span>
+                      Assigned to:{" "}
+
+                      <strong>
+                        {task.assignedTo?.name ||
+                          task.assignedTo?.email ||
+                          (task.assignedTo
+                            ? "Assigned member"
+                            : "Unassigned")}
+                      </strong>
+                    </span>
+                  </div>
+
+                  {/* Due Date */}
 
                   <div className="task-date">
                     <CalendarDays size={16} />
@@ -560,10 +934,17 @@ function ProjectTasks() {
                       : "No due date"}
                   </div>
 
+                  {/* Task Actions */}
+
                   <div className="kanban-actions">
                     <select
                       aria-label={`Status of ${task.title}`}
                       value={task.status}
+                      disabled={
+                        !canUpdateStatus(task) ||
+                        saving ||
+                        Boolean(updatingId)
+                      }
                       onChange={(e) =>
                         updateTask(task._id, {
                           status: e.target.value,
@@ -583,25 +964,43 @@ function ProjectTasks() {
                       </option>
                     </select>
 
-                    <button
-                      className="task-edit"
-                      title="Edit task"
-                      aria-label={`Edit ${task.title}`}
-                      onClick={() => editTask(task)}
-                    >
-                      <Pencil size={17} />
-                    </button>
+                    {/* Owner Only Edit Button */}
 
-                    <button
-                      className="task-delete"
-                      title="Delete task"
-                      aria-label={`Delete ${task.title}`}
-                      onClick={() =>
-                        deleteTask(task._id)
-                      }
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                    {isOwner && (
+                      <button
+                        className="task-edit"
+                        title="Edit or reassign task"
+                        aria-label={`Edit ${task.title}`}
+                        disabled={
+                          saving ||
+                          Boolean(updatingId)
+                        }
+                        onClick={() =>
+                          editTask(task)
+                        }
+                      >
+                        <Pencil size={17} />
+                      </button>
+                    )}
+
+                    {/* Owner Only Delete Button */}
+
+                    {isOwner && (
+                      <button
+                        className="task-delete"
+                        title="Delete task"
+                        aria-label={`Delete ${task.title}`}
+                        disabled={
+                          saving ||
+                          Boolean(updatingId)
+                        }
+                        onClick={() =>
+                          deleteTask(task._id)
+                        }
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    )}
                   </div>
                 </article>
               ))}

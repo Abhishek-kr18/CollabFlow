@@ -450,3 +450,92 @@
     font-size: 24px;
   }
 }
+
+/* Task Assignment Styling */
+
+.task-assignee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: #eef2ff;
+  color: #4338ca;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.task-assignee strong {
+  font-weight: 600;
+}
+
+.task-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  margin-top: 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.task-owner-role {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.task-member-role {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.task-form-buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.task-success {
+  background: #dcfce7;
+  color: #15803d;
+  padding: 14px 18px;
+  border-radius: 10px;
+  margin: 16px 0;
+  font-weight: 500;
+}
+
+.member-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: #4338ca;
+}
+
+.member-info h3 {
+  margin: 0 0 6px;
+}
+
+.member-info p {
+  margin: 0;
+  color: #64748b;
+}
+
+.kanban-actions select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.kanban-card[draggable="false"] {
+  cursor: default;
+}
+
+.task-form select {
+  width: 100%;
+}
+
+#task-form {
+  scroll-margin-top: 20px;
+}
