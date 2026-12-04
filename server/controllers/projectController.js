@@ -1,7 +1,31 @@
-
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const User = require("../models/User");
+
+// NOTIFY USERS ABOUT PROJECT CHANGES
+const notifyUsers = (req, userIds) => {
+  const io = req.app.get("io");
+
+  if (!io) return;
+
+  const uniqueIds = [
+    ...new Set(userIds.filter(Boolean).map(String))
+  ];
+
+  uniqueIds.forEach((userId) => {
+    io.to(`user:${userId}`).emit("projects-updated");
+  });
+};
+
+// GET ALL PROJECT USER IDS
+const getProjectUserIds = (project) => {
+  return [
+    project.owner?._id || project.owner,
+    ...(project.members || []).map(
+      (member) => member.user?._id || member.user
+    )
+  ];
+};
 
 // CREATE PROJECT
 const createProject = async (req, res) => {
@@ -25,11 +49,15 @@ const createProject = async (req, res) => {
       members: []
     });
 
+    // REAL-TIME PROJECT NOTIFICATION
+    notifyUsers(req, [req.user._id]);
+
     return res.status(201).json({
       success: true,
       message: "Project created successfully",
       project
     });
+
   } catch (error) {
     console.error("Create project error:", error.message);
 
@@ -54,6 +82,7 @@ const getProjects = async (req, res) => {
       success: true,
       projects
     });
+
   } catch (error) {
     console.error("Get projects error:", error.message);
 
@@ -125,11 +154,15 @@ const updateProject = async (req, res) => {
       });
     }
 
+    // NOTIFY PROJECT USERS
+    notifyUsers(req, getProjectUserIds(project));
+
     return res.status(200).json({
       success: true,
       message: "Project updated successfully",
       project
     });
+
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -162,10 +195,37 @@ const deleteProject = async (req, res) => {
       });
     }
 
+    // SOCKET.IO PROJECT ROOM CLEANUP
+    const io = req.app.get("io");
+
+    if (io) {
+      const projectId = String(project._id);
+      const roomName = `project:${projectId}`;
+
+      // REMOVE ALL USERS FROM PROJECT ROOM
+      io.in(roomName).socketsLeave(roomName);
+
+      // NOTIFY PROJECT OWNER AND MEMBERS
+      getProjectUserIds(project)
+        .filter(Boolean)
+        .forEach((userId) => {
+          io.to(`user:${userId}`).emit(
+            "project-access-revoked",
+            {
+              projectId,
+              reason: "project-deleted"
+            }
+          );
+        });
+
+      notifyUsers(req, getProjectUserIds(project));
+    }
+
     return res.status(200).json({
       success: true,
       message: "Project deleted successfully"
     });
+
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -260,11 +320,29 @@ const addMember = async (req, res) => {
       });
     }
 
+    // REAL-TIME MEMBER NOTIFICATION
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`user:${user._id}`).emit(
+        "project-access-granted",
+        {
+          projectId: String(updatedProject._id)
+        }
+      );
+
+      notifyUsers(
+        req,
+        getProjectUserIds(updatedProject)
+      );
+    }
+
     return res.status(200).json({
       success: true,
       message: "Member added successfully",
       members: updatedProject.members
     });
+
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -307,6 +385,7 @@ const getMembers = async (req, res) => {
       owner: project.owner,
       members: project.members
     });
+
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -359,11 +438,43 @@ const removeMember = async (req, res) => {
       });
     }
 
+    // REVOKE SOCKET ROOM ACCESS
+    const io = req.app.get("io");
+
+    if (io) {
+      const projectId = String(project._id);
+
+      const normalizedMemberId =
+        new mongoose.Types.ObjectId(memberId).toString();
+
+      const projectRoom = `project:${projectId}`;
+      const userRoom = `user:${normalizedMemberId}`;
+
+      // REMOVE MEMBER FROM PROJECT ROOM
+      io.in(userRoom).socketsLeave(projectRoom);
+
+      // NOTIFY REMOVED MEMBER
+      io.to(userRoom).emit(
+        "project-access-revoked",
+        {
+          projectId,
+          reason: "member-removed"
+        }
+      );
+
+      // NOTIFY ALL AFFECTED USERS
+      notifyUsers(req, [
+        ...getProjectUserIds(project),
+        normalizedMemberId
+      ]);
+    }
+
     return res.status(200).json({
       success: true,
       message: "Member removed successfully",
       members: project.members
     });
+
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({

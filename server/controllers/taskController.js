@@ -36,6 +36,94 @@ const isValidAssignee = (project, userId) => {
   return hasProjectAccess(project, userId);
 };
 
+// SEND REAL-TIME TASK NOTIFICATIONS
+const notifyTaskUpdate = async (
+  req,
+  projectId,
+  action,
+  affectedUsers = []
+) => {
+  try {
+    const io = req.app.get("io");
+
+    if (!io) return;
+
+    // RECHECK CURRENT PROJECT PERMISSIONS
+    const project = await Project.findById(projectId)
+      .select("owner members");
+
+    if (!project) return;
+
+    const normalizedProjectId = String(project._id);
+
+    const projectRoom =
+      `project:${normalizedProjectId}`;
+
+    // GET CURRENT AUTHORIZED PROJECT USERS
+    const authorizedUsers = new Set([
+      String(project.owner),
+      ...(project.members || []).map(
+        (member) => String(member.user)
+      )
+    ]);
+
+    // GET CONNECTED SOCKETS IN PROJECT ROOM
+    const sockets = await io
+      .in(projectRoom)
+      .fetchSockets();
+
+    // NOTIFY ONLY AUTHORIZED SOCKETS
+    for (const connectedSocket of sockets) {
+      const userId = connectedSocket.data.userId;
+
+      const expired =
+        connectedSocket.data.tokenExpiresAt &&
+        Date.now() >=
+          connectedSocket.data.tokenExpiresAt;
+
+      if (
+        !userId ||
+        !authorizedUsers.has(String(userId)) ||
+        expired
+      ) {
+        await connectedSocket.leave(projectRoom);
+        continue;
+      }
+
+      connectedSocket.emit("tasks-updated", {
+        projectId: normalizedProjectId,
+        action
+      });
+    }
+
+    // NOTIFY AFFECTED USERS TO REFRESH MY TASKS
+    const uniqueUserIds = [
+      ...new Set(
+        affectedUsers
+          .filter(Boolean)
+          .map(String)
+      )
+    ];
+
+    for (const userId of uniqueUserIds) {
+      io.to(`user:${userId}`).emit(
+        "my-tasks-updated"
+      );
+    }
+
+    console.log(
+      `Real-time task event: ${action}`
+    );
+
+  } catch (error) {
+    // SOCKET ERRORS SHOULD NOT FAIL DATABASE OPERATIONS
+    console.error(
+      "Task notification error:",
+      error.message
+    );
+  }
+};
+
 // HANDLE CONTROLLER ERRORS
 const handleError = (res, error, action) => {
   console.error(`${action} error:`, error.message);
@@ -119,6 +207,14 @@ const createTask = async (req, res) => {
 
     await task.populate("assignedTo", "name email");
 
+    // REAL-TIME TASK CREATED EVENT
+    await notifyTaskUpdate(
+      req,
+      projectId,
+      "created",
+      [assignedTo]
+    );
+
     return res.status(201).json({
       success: true,
       message: "Task created successfully",
@@ -170,12 +266,11 @@ const getTasks = async (req, res) => {
   }
 };
 
-// GET MY TASKS - NEW FUNCTION
+// GET MY TASKS
 const getMyTasks = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    // FIND PROJECTS ACCESSIBLE TO CURRENT USER
     const projects = await Project.find({
       $or: [
         { owner: userId },
@@ -187,7 +282,6 @@ const getMyTasks = async (req, res) => {
       (project) => project._id
     );
 
-    // FIND TASKS ASSIGNED TO CURRENT USER
     const tasks = await Task.find({
       assignedTo: userId,
       project: { $in: projectIds }
@@ -197,7 +291,6 @@ const getMyTasks = async (req, res) => {
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
-    // CALCULATE TASK STATISTICS
     const stats = {
       total: tasks.length,
 
@@ -270,7 +363,6 @@ const updateTask = async (req, res) => {
       task.assignedTo !== undefined &&
       String(task.assignedTo) === String(req.user._id);
 
-    // ONLY OWNER OR ASSIGNED MEMBER CAN UPDATE
     if (!isOwner && !isAssignedUser) {
       return res.status(403).json({
         success: false,
@@ -278,8 +370,6 @@ const updateTask = async (req, res) => {
       });
     }
 
-    // OWNER CAN UPDATE ALL ALLOWED FIELDS
-    // ASSIGNED MEMBER CAN UPDATE STATUS ONLY
     const allowedFields = isOwner
       ? [
           "title",
@@ -337,6 +427,11 @@ const updateTask = async (req, res) => {
       }
     }
 
+    // SAVE PREVIOUS ASSIGNED USER
+    const previousAssignedUser = task.assignedTo
+      ? String(task.assignedTo)
+      : null;
+
     allowedFields.forEach((field) => {
       if (updates[field] !== undefined) {
         task[field] = updates[field];
@@ -345,7 +440,23 @@ const updateTask = async (req, res) => {
 
     await task.save();
 
+    // GET CURRENT ASSIGNED USER
+    const currentAssignedUser = task.assignedTo
+      ? String(task.assignedTo)
+      : null;
+
     await task.populate("assignedTo", "name email");
+
+    // REAL-TIME TASK UPDATED EVENT
+    await notifyTaskUpdate(
+      req,
+      project._id,
+      "updated",
+      [
+        previousAssignedUser,
+        currentAssignedUser
+      ]
+    );
 
     return res.status(200).json({
       success: true,
@@ -399,7 +510,19 @@ const deleteTask = async (req, res) => {
       });
     }
 
+    const assignedUser = task.assignedTo
+      ? String(task.assignedTo)
+      : null;
+
     await task.deleteOne();
+
+    // REAL-TIME TASK DELETED EVENT
+    await notifyTaskUpdate(
+      req,
+      project._id,
+      "deleted",
+      [assignedUser]
+    );
 
     return res.status(200).json({
       success: true,

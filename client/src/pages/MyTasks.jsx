@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -15,6 +15,7 @@ import {
 
 import Sidebar from "../components/Sidebar";
 import api from "../services/api";
+import socket from "../services/socket";
 import "./MyTasks.css";
 
 function MyTasks() {
@@ -30,34 +31,62 @@ function MyTasks() {
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState(null);
 
-  // FETCH MY ASSIGNED TASKS
+  const [isConnected, setIsConnected] = useState(
+    socket.connected
+  );
+
+  const refreshTasksRef = useRef(null);
+
+  // FETCH MY TASKS AND HANDLE REAL-TIME UPDATES
   useEffect(() => {
     let active = true;
+    let requestVersion = 0;
 
     const fetchMyTasks = async () => {
+      if (!active) return;
+
+      const version = ++requestVersion;
+
       const token = sessionStorage.getItem("token");
 
       if (!token) {
-        navigate("/login");
+        navigate("/login", { replace: true });
         return;
       }
 
       try {
-        const response = await api.get("/tasks/my-tasks", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const response = await api.get(
+          "/tasks/my-tasks",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
 
-        if (active) {
-          setTasks(response.data.tasks || []);
+        if (!active || version !== requestVersion) {
+          return;
         }
+
+        setTasks(response.data.tasks || []);
+        setError("");
+
       } catch (err) {
-        if (!active) return;
+        if (!active || version !== requestVersion) {
+          return;
+        }
 
         if (err.response?.status === 401) {
+          active = false;
+
+          setTasks([]);
+
           sessionStorage.removeItem("token");
-          navigate("/login");
+
+          socket.disconnect();
+
+          navigate("/login", { replace: true });
+
           return;
         }
 
@@ -65,17 +94,130 @@ function MyTasks() {
           err.response?.data?.message ||
             "Failed to fetch assigned tasks"
         );
+
       } finally {
-        if (active) {
+        if (active && version === requestVersion) {
           setLoading(false);
         }
       }
     };
 
+    // STORE REFRESH FUNCTION
+    refreshTasksRef.current = fetchMyTasks;
+
+    // HANDLE SOCKET CONNECTION
+    const onConnect = () => {
+      if (!active) return;
+
+      setIsConnected(true);
+
+      fetchMyTasks();
+    };
+
+    // HANDLE SOCKET DISCONNECTION
+    const onDisconnect = () => {
+      if (!active) return;
+
+      setIsConnected(false);
+    };
+
+    // HANDLE TASK ASSIGNMENT AND TASK UPDATES
+    const onMyTasksUpdated = () => {
+      if (!active) return;
+
+      console.log("Real-time My Tasks update received");
+
+      fetchMyTasks();
+    };
+
+    // HANDLE PROJECT MEMBERSHIP CHANGES
+    const onProjectsUpdated = () => {
+      if (!active) return;
+
+      fetchMyTasks();
+    };
+
+    // HANDLE PROJECT ACCESS REVOCATION
+    const onAccessRevoked = (event) => {
+      if (!active) return;
+
+      const revokedProjectId = String(
+        event?.projectId || ""
+      );
+
+      // IMMEDIATELY REMOVE INACCESSIBLE TASKS
+      setTasks((previousTasks) =>
+        previousTasks.filter(
+          (task) =>
+            String(
+              task.project?._id || task.project
+            ) !== revokedProjectId
+        )
+      );
+
+      fetchMyTasks();
+    };
+
+    // REGISTER SOCKET LISTENERS
+    socket.on("connect", onConnect);
+
+    socket.on("disconnect", onDisconnect);
+
+    socket.on(
+      "my-tasks-updated",
+      onMyTasksUpdated
+    );
+
+    socket.on(
+      "projects-updated",
+      onProjectsUpdated
+    );
+
+    socket.on(
+      "project-access-granted",
+      onProjectsUpdated
+    );
+
+    socket.on(
+      "project-access-revoked",
+      onAccessRevoked
+    );
+
+    // CHECK CURRENT CONNECTION
+    setIsConnected(socket.connected);
+
+    // INITIAL DATA FETCH
     fetchMyTasks();
 
+    // CLEANUP SOCKET LISTENERS
     return () => {
       active = false;
+
+      refreshTasksRef.current = null;
+
+      socket.off("connect", onConnect);
+
+      socket.off("disconnect", onDisconnect);
+
+      socket.off(
+        "my-tasks-updated",
+        onMyTasksUpdated
+      );
+
+      socket.off(
+        "projects-updated",
+        onProjectsUpdated
+      );
+
+      socket.off(
+        "project-access-granted",
+        onProjectsUpdated
+      );
+
+      socket.off(
+        "project-access-revoked",
+        onAccessRevoked
+      );
     };
   }, [navigate]);
 
@@ -90,6 +232,11 @@ function MyTasks() {
     try {
       const token = sessionStorage.getItem("token");
 
+      if (!token) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
       await api.put(
         `/tasks/${taskId}`,
         { status },
@@ -100,26 +247,35 @@ function MyTasks() {
         }
       );
 
-      setTasks((prev) =>
-        prev.map((task) =>
-          task._id === taskId
-            ? { ...task, status }
-            : task
-        )
-      );
+      // FETCH LATEST DATA FROM SERVER
+      await refreshTasksRef.current?.();
 
       setSuccess("Task status updated successfully");
+
     } catch (err) {
       if (err.response?.status === 401) {
         sessionStorage.removeItem("token");
-        navigate("/login");
+
+        socket.disconnect();
+
+        navigate("/login", { replace: true });
+
         return;
+      }
+
+      // REFRESH IF TASK ACCESS HAS CHANGED
+      if (
+        err.response?.status === 403 ||
+        err.response?.status === 404
+      ) {
+        await refreshTasksRef.current?.();
       }
 
       setError(
         err.response?.data?.message ||
           "Failed to update task status"
       );
+
     } finally {
       setUpdatingId(null);
     }
@@ -140,10 +296,13 @@ function MyTasks() {
     (task) => task.status === "completed"
   ).length;
 
+  // CALCULATE PROGRESS
   const progress =
     totalTasks === 0
       ? 0
-      : Math.round((completedTasks / totalTasks) * 100);
+      : Math.round(
+          (completedTasks / totalTasks) * 100
+        );
 
   // SEARCH AND FILTER TASKS
   const filteredTasks = tasks.filter((task) => {
@@ -173,6 +332,7 @@ function MyTasks() {
     );
   });
 
+  // STATISTICS CARDS
   const stats = [
     {
       label: "Total Tasks",
@@ -205,6 +365,7 @@ function MyTasks() {
       <Sidebar />
 
       <main className="mytasks-content">
+
         {/* PAGE HEADER */}
 
         <header className="mytasks-header">
@@ -214,6 +375,42 @@ function MyTasks() {
             <p>
               View and manage all tasks assigned to you.
             </p>
+
+            {/* LIVE CONNECTION INDICATOR */}
+
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "7px",
+                marginTop: "10px",
+                padding: "6px 12px",
+                borderRadius: "20px",
+                fontSize: "12px",
+                fontWeight: "600",
+                backgroundColor: isConnected
+                  ? "#dcfce7"
+                  : "#fef3c7",
+                color: isConnected
+                  ? "#15803d"
+                  : "#92400e",
+              }}
+            >
+              <span
+                style={{
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  backgroundColor: isConnected
+                    ? "#22c55e"
+                    : "#f59e0b",
+                }}
+              />
+
+              {isConnected
+                ? "Live Updates Active"
+                : "Live Updates Disconnected"}
+            </div>
           </div>
 
           <div className="mytasks-header-icon">
@@ -221,16 +418,24 @@ function MyTasks() {
           </div>
         </header>
 
-        {/* MESSAGES */}
+        {/* ERROR MESSAGE */}
 
         {error && (
-          <div className="mytasks-error" role="alert">
+          <div
+            className="mytasks-error"
+            role="alert"
+          >
             {error}
           </div>
         )}
 
+        {/* SUCCESS MESSAGE */}
+
         {success && (
-          <div className="mytasks-success" role="status">
+          <div
+            className="mytasks-success"
+            role="status"
+          >
             {success}
           </div>
         )}
@@ -239,6 +444,7 @@ function MyTasks() {
           <p>Loading your tasks...</p>
         ) : (
           <>
+
             {/* STATISTICS */}
 
             <section className="mytasks-stats">
@@ -282,7 +488,9 @@ function MyTasks() {
                 aria-valuemax={100}
               >
                 <div
-                  style={{ width: `${progress}%` }}
+                  style={{
+                    width: `${progress}%`,
+                  }}
                 />
               </div>
 
@@ -295,6 +503,7 @@ function MyTasks() {
             {/* SEARCH AND FILTERS */}
 
             <section className="mytasks-toolbar">
+
               <div className="mytasks-search">
                 <Search size={20} />
 
@@ -309,6 +518,8 @@ function MyTasks() {
                 />
               </div>
 
+              {/* STATUS FILTER */}
+
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
@@ -316,15 +527,24 @@ function MyTasks() {
                   setStatusFilter(e.target.value)
                 }
               >
-                <option value="all">All Status</option>
-                <option value="todo">To Do</option>
+                <option value="all">
+                  All Status
+                </option>
+
+                <option value="todo">
+                  To Do
+                </option>
+
                 <option value="in-progress">
                   In Progress
                 </option>
+
                 <option value="completed">
                   Completed
                 </option>
               </select>
+
+              {/* PRIORITY FILTER */}
 
               <select
                 aria-label="Filter by priority"
@@ -336,10 +556,21 @@ function MyTasks() {
                 <option value="all">
                   All Priorities
                 </option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
+
+                <option value="high">
+                  High
+                </option>
+
+                <option value="medium">
+                  Medium
+                </option>
+
+                <option value="low">
+                  Low
+                </option>
               </select>
+
+              {/* CLEAR FILTERS */}
 
               <button
                 className="mytasks-clear-btn"
@@ -353,7 +584,7 @@ function MyTasks() {
               </button>
             </section>
 
-            {/* TASK LIST */}
+            {/* TASK LIST HEADING */}
 
             <div className="mytasks-list-heading">
               <h2>Assigned Tasks</h2>
@@ -363,6 +594,8 @@ function MyTasks() {
                 {totalTasks} tasks
               </span>
             </div>
+
+            {/* EMPTY STATE */}
 
             {filteredTasks.length === 0 ? (
               <div className="mytasks-empty">
@@ -381,12 +614,18 @@ function MyTasks() {
                 </p>
               </div>
             ) : (
+
+              /* TASK CARDS */
+
               <section className="mytasks-grid">
                 {filteredTasks.map((task) => (
                   <article
                     className="mytasks-card"
                     key={task._id}
                   >
+
+                    {/* PRIORITY AND STATUS */}
+
                     <div className="mytasks-card-top">
                       <span
                         className={`mytasks-priority ${task.priority}`}
@@ -405,12 +644,18 @@ function MyTasks() {
                       </span>
                     </div>
 
+                    {/* TASK TITLE */}
+
                     <h3>{task.title}</h3>
+
+                    {/* DESCRIPTION */}
 
                     <p className="mytasks-description">
                       {task.description ||
                         "No description provided."}
                     </p>
+
+                    {/* PROJECT NAME */}
 
                     <div className="mytasks-project">
                       <FolderOpen size={18} />
@@ -420,6 +665,8 @@ function MyTasks() {
                           "Unknown Project"}
                       </span>
                     </div>
+
+                    {/* DUE DATE */}
 
                     <div className="mytasks-date">
                       <CalendarDays size={17} />
@@ -433,15 +680,23 @@ function MyTasks() {
                       </span>
                     </div>
 
+                    {/* TASK CREATOR */}
+
                     <div className="mytasks-assigned-by">
-                      Assigned by:{" "}
+                      Created by:{" "}
+
                       <strong>
                         {task.createdBy?.name ||
                           "Project Owner"}
                       </strong>
                     </div>
 
+                    {/* TASK ACTIONS */}
+
                     <div className="mytasks-actions">
+
+                      {/* UPDATE STATUS */}
+
                       <select
                         aria-label={`Status of ${task.title}`}
                         value={task.status}
@@ -466,6 +721,8 @@ function MyTasks() {
                         </option>
                       </select>
 
+                      {/* VIEW PROJECT */}
+
                       <button
                         className="mytasks-project-btn"
                         disabled={!task.project?._id}
@@ -476,6 +733,7 @@ function MyTasks() {
                         }
                       >
                         View Project
+
                         <ArrowUpRight size={17} />
                       </button>
                     </div>

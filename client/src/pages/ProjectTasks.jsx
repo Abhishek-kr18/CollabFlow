@@ -17,6 +17,7 @@ import "./ProjectTasks.css";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../services/api";
+import socket from "../services/socket";
 
 function ProjectTasks() {
   const { projectId } = useParams();
@@ -44,13 +45,13 @@ function ProjectTasks() {
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
 
-  // Get user ID
+  // GET USER ID
   const getId = (value) => {
     if (!value) return "";
     return String(value._id || value.id || value);
   };
 
-  // Check project ownership
+  // CHECK PROJECT OWNERSHIP
   const currentUserId = getId(user);
 
   const isOwner = Boolean(
@@ -59,7 +60,7 @@ function ProjectTasks() {
     currentUserId === getId(owner)
   );
 
-  // Check whether user can update task status
+  // CHECK TASK UPDATE PERMISSION
   const canUpdateStatus = (task) => {
     return (
       isOwner ||
@@ -70,7 +71,7 @@ function ProjectTasks() {
     );
   };
 
-  // Prepare assignment options
+  // PREPARE ASSIGNMENT OPTIONS
   const assignmentOptions = [
     owner,
     ...members.map((member) => member.user || member),
@@ -83,31 +84,50 @@ function ProjectTasks() {
         ) === index
     );
 
-  // Fetch tasks, profile and project members
+  // FETCH DATA AND HANDLE REAL-TIME UPDATES
   useEffect(() => {
     let active = true;
+    let requestVersion = 0;
 
-    const fetchData = async () => {
-      const token = sessionStorage.getItem("token");
+    const token = sessionStorage.getItem("token");
 
-      if (!token) {
-        navigate("/login");
-        return;
-      }
+    if (!token) {
+      navigate("/login", { replace: true });
+      return;
+    }
 
-      setLoading(true);
-      setError("");
-      setSuccess("");
+    setLoading(true);
+    setError("");
+    setSuccess("");
+    setTasks([]);
+    setOwner(null);
+    setMembers([]);
+    setUser(null);
+    setEditingId(null);
+    setAssignedTo("");
+    setTitle("");
+    setDescription("");
+    setPriority("medium");
+    setDueDate("");
+
+    // HANDLE PROJECT ACCESS REVOCATION
+    const revokeAccess = () => {
+      if (!active) return;
+
+      active = false;
+
       setTasks([]);
       setOwner(null);
       setMembers([]);
-      setUser(null);
-      setEditingId(null);
-      setAssignedTo("");
-      setTitle("");
-      setDescription("");
-      setPriority("medium");
-      setDueDate("");
+
+      navigate("/dashboard", { replace: true });
+    };
+
+    // FETCH LATEST PROJECT DATA
+    const fetchData = async () => {
+      if (!active) return;
+
+      const version = ++requestVersion;
 
       try {
         const config = {
@@ -125,25 +145,45 @@ function ProjectTasks() {
             `/tasks/project/${projectId}`,
             config
           ),
+
           api.get("/auth/profile", config),
+
           api.get(
             `/projects/${projectId}/members`,
             config
           ),
         ]);
 
-        if (!active) return;
+        if (!active || version !== requestVersion) {
+          return;
+        }
 
         setTasks(tasksResponse.data.tasks || []);
         setUser(profileResponse.data.user);
         setOwner(membersResponse.data.owner);
         setMembers(membersResponse.data.members || []);
-      } catch (err) {
-        if (!active) return;
 
-        if (err.response?.status === 401) {
+      } catch (err) {
+        if (!active || version !== requestVersion) {
+          return;
+        }
+
+        const status = err.response?.status;
+
+        if (status === 401) {
+          active = false;
+
           sessionStorage.removeItem("token");
-          navigate("/login");
+
+          socket.disconnect();
+
+          navigate("/login", { replace: true });
+
+          return;
+        }
+
+        if (status === 403 || status === 404) {
+          revokeAccess();
           return;
         }
 
@@ -151,21 +191,111 @@ function ProjectTasks() {
           err.response?.data?.message ||
             "Failed to fetch project details"
         );
+
       } finally {
-        if (active) {
+        if (active && version === requestVersion) {
           setLoading(false);
         }
       }
     };
 
+    // JOIN PROJECT SOCKET ROOM
+    const joinProject = () => {
+      if (!active || !socket.connected) return;
+
+      socket.timeout(5000).emit(
+        "join-project",
+        projectId,
+        (err, response) => {
+          if (!active) return;
+
+          if (err || !response?.success) {
+            setError(
+              "Live updates unavailable. Rechecking project access..."
+            );
+          }
+
+          // REFRESH AFTER JOINING PROJECT ROOM
+          fetchData();
+        }
+      );
+    };
+
+    // HANDLE REAL-TIME TASK UPDATES
+    const onTasksUpdated = (event) => {
+      if (
+        String(event?.projectId) ===
+        String(projectId)
+      ) {
+        fetchData();
+      }
+    };
+
+    // HANDLE PROJECT ACCESS REVOCATION
+    const onAccessRevoked = (event) => {
+      if (
+        String(event?.projectId) ===
+        String(projectId)
+      ) {
+        revokeAccess();
+      }
+    };
+
+    // REGISTER SOCKET LISTENERS
+    socket.on("connect", joinProject);
+
+    socket.on(
+      "tasks-updated",
+      onTasksUpdated
+    );
+
+    socket.on(
+      "projects-updated",
+      fetchData
+    );
+
+    socket.on(
+      "project-access-revoked",
+      onAccessRevoked
+    );
+
+    // INITIAL DATA FETCH
     fetchData();
 
+    // JOIN ROOM IF ALREADY CONNECTED
+    if (socket.connected) {
+      joinProject();
+    }
+
+    // CLEANUP SOCKET LISTENERS
     return () => {
       active = false;
+
+      socket.off("connect", joinProject);
+
+      socket.off(
+        "tasks-updated",
+        onTasksUpdated
+      );
+
+      socket.off(
+        "projects-updated",
+        fetchData
+      );
+
+      socket.off(
+        "project-access-revoked",
+        onAccessRevoked
+      );
+
+      // LEAVE PROJECT ROOM
+      if (socket.connected) {
+        socket.emit("leave-project", projectId);
+      }
     };
   }, [projectId, navigate]);
 
-  // Reset task form
+  // RESET TASK FORM
   const resetForm = () => {
     setTitle("");
     setDescription("");
@@ -175,7 +305,7 @@ function ProjectTasks() {
     setEditingId(null);
   };
 
-  // Create or edit task
+  // CREATE OR EDIT TASK
   const saveTask = async (e) => {
     e.preventDefault();
 
@@ -223,6 +353,7 @@ function ProjectTasks() {
         );
 
         setSuccess("Task updated successfully");
+
       } else {
         const response = await api.post(
           `/tasks/project/${projectId}`,
@@ -230,26 +361,32 @@ function ProjectTasks() {
           config
         );
 
+        // PREVENT DUPLICATE TASKS
         setTasks((prev) => [
           response.data.task,
-          ...prev,
+          ...prev.filter(
+            (task) =>
+              task._id !== response.data.task._id
+          ),
         ]);
 
         setSuccess("Task created successfully");
       }
 
       resetForm();
+
     } catch (err) {
       setError(
         err.response?.data?.message ||
           "Failed to save task"
       );
+
     } finally {
       setSaving(false);
     }
   };
 
-  // Update task status
+  // UPDATE TASK STATUS
   const updateTask = async (taskId, updates) => {
     const task = tasks.find(
       (item) => item._id === taskId
@@ -290,17 +427,19 @@ function ProjectTasks() {
       );
 
       setSuccess("Task status updated successfully");
+
     } catch (err) {
       setError(
         err.response?.data?.message ||
           "Failed to update task"
       );
+
     } finally {
       setUpdatingId(null);
     }
   };
 
-  // Delete task
+  // DELETE TASK
   const deleteTask = async (taskId) => {
     if (!isOwner || saving || updatingId) return;
 
@@ -332,17 +471,19 @@ function ProjectTasks() {
       }
 
       setSuccess("Task deleted successfully");
+
     } catch (err) {
       setError(
         err.response?.data?.message ||
           "Failed to delete task"
       );
+
     } finally {
       setUpdatingId(null);
     }
   };
 
-  // Edit task using existing form
+  // EDIT TASK USING EXISTING FORM
   const editTask = (task) => {
     if (!isOwner || saving || updatingId) return;
 
@@ -370,7 +511,7 @@ function ProjectTasks() {
       });
   };
 
-  // Drag and drop
+  // DRAG AND DROP
   const handleDragStart = (e, task) => {
     if (
       !canUpdateStatus(task) ||
@@ -391,6 +532,7 @@ function ProjectTasks() {
 
   const handleDragOver = (e) => {
     e.preventDefault();
+
     e.dataTransfer.dropEffect = "move";
   };
 
@@ -415,7 +557,7 @@ function ProjectTasks() {
     }
   };
 
-  // Search and priority filtering
+  // SEARCH AND PRIORITY FILTERING
   const filteredTasks = tasks.filter((task) => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -449,7 +591,7 @@ function ProjectTasks() {
       (task) => task.status === "completed"
     );
 
-  // Task statistics
+  // TASK STATISTICS
   const todoTasks = tasks.filter(
     (task) => task.status === "todo"
   );
@@ -462,6 +604,7 @@ function ProjectTasks() {
     (task) => task.status === "completed"
   );
 
+  // PROJECT PROGRESS
   const progressPercentage =
     tasks.length === 0
       ? 0
@@ -472,7 +615,8 @@ function ProjectTasks() {
 
   return (
     <div className="task-page">
-      {/* Back Button */}
+
+      {/* BACK BUTTON */}
 
       <button
         className="task-back"
@@ -482,7 +626,7 @@ function ProjectTasks() {
         Back to Dashboard
       </button>
 
-      {/* Page Header */}
+      {/* PAGE HEADER */}
 
       <header className="task-header">
         <h1>Project Task Management</h1>
@@ -500,6 +644,7 @@ function ProjectTasks() {
             }`}
           >
             <User size={15} />
+
             {isOwner
               ? "Project Owner"
               : "Team Member"}
@@ -507,7 +652,7 @@ function ProjectTasks() {
         )}
       </header>
 
-      {/* Messages */}
+      {/* ERROR MESSAGE */}
 
       {error && (
         <p className="task-error" role="alert">
@@ -515,13 +660,15 @@ function ProjectTasks() {
         </p>
       )}
 
+      {/* SUCCESS MESSAGE */}
+
       {success && (
         <p className="task-success" role="status">
           {success}
         </p>
       )}
 
-      {/* Statistics Cards */}
+      {/* STATISTICS CARDS */}
 
       <div className="task-stats">
         {[
@@ -551,6 +698,7 @@ function ProjectTasks() {
           ],
         ].map(([label, count, Icon, color]) => (
           <div className="task-stat" key={label}>
+
             <div
               className={`task-stat-icon ${color}`}
             >
@@ -558,12 +706,13 @@ function ProjectTasks() {
             </div>
 
             <strong>{count}</strong>
+
             <span>{label}</span>
           </div>
         ))}
       </div>
 
-      {/* Progress Tracker */}
+      {/* PROGRESS TRACKER */}
 
       <section className="task-panel">
         <div className="task-progress-heading">
@@ -595,7 +744,7 @@ function ProjectTasks() {
         </p>
       </section>
 
-      {/* Create and Edit Task Form - Owner Only */}
+      {/* CREATE AND EDIT TASK FORM - OWNER ONLY */}
 
       {!loading && isOwner && (
         <form
@@ -608,6 +757,8 @@ function ProjectTasks() {
               ? "Edit Task"
               : "Create New Task"}
           </h2>
+
+          {/* TASK TITLE */}
 
           <label>
             Task Title
@@ -623,6 +774,8 @@ function ProjectTasks() {
             />
           </label>
 
+          {/* TASK DESCRIPTION */}
+
           <label>
             Description
 
@@ -637,6 +790,9 @@ function ProjectTasks() {
           </label>
 
           <div className="task-form-row">
+
+            {/* PRIORITY */}
+
             <label>
               Priority
 
@@ -646,15 +802,21 @@ function ProjectTasks() {
                   setPriority(e.target.value)
                 }
               >
-                <option value="low">Low</option>
+                <option value="low">
+                  Low
+                </option>
 
                 <option value="medium">
                   Medium
                 </option>
 
-                <option value="high">High</option>
+                <option value="high">
+                  High
+                </option>
               </select>
             </label>
+
+            {/* DUE DATE */}
 
             <label>
               Due Date
@@ -669,7 +831,7 @@ function ProjectTasks() {
             </label>
           </div>
 
-          {/* New Assign To Dropdown */}
+          {/* ASSIGN TO DROPDOWN */}
 
           <label>
             Assign To
@@ -701,7 +863,10 @@ function ProjectTasks() {
             </select>
           </label>
 
+          {/* FORM BUTTONS */}
+
           <div className="task-form-buttons">
+
             {editingId && (
               <button
                 type="button"
@@ -738,7 +903,7 @@ function ProjectTasks() {
         </form>
       )}
 
-      {/* Team Member Information */}
+      {/* TEAM MEMBER INFORMATION */}
 
       {!loading && user && owner && !isOwner && (
         <section className="task-panel member-info">
@@ -756,9 +921,10 @@ function ProjectTasks() {
         </section>
       )}
 
-      {/* Search and Filters */}
+      {/* SEARCH AND FILTERS */}
 
       <div className="task-toolbar">
+
         <label className="task-search">
           <Search size={19} />
 
@@ -807,6 +973,8 @@ function ProjectTasks() {
         </button>
       </div>
 
+      {/* FILTERED TASK COUNT */}
+
       <p className="task-muted">
         Showing {filteredTasks.length} of{" "}
         {tasks.length} tasks
@@ -814,10 +982,11 @@ function ProjectTasks() {
 
       {loading && <p>Loading tasks...</p>}
 
-      {/* Kanban Board */}
+      {/* KANBAN BOARD */}
 
       {!loading && user && owner && (
         <div className="kanban-grid">
+
           {[
             {
               name: "To Do",
@@ -849,6 +1018,9 @@ function ProjectTasks() {
                 handleDrop(e, column.status)
               }
             >
+
+              {/* COLUMN HEADING */}
+
               <div className="kanban-heading">
                 <span
                   className="kanban-dot"
@@ -864,13 +1036,15 @@ function ProjectTasks() {
                 </span>
               </div>
 
+              {/* EMPTY COLUMN */}
+
               {column.items.length === 0 && (
                 <p className="kanban-empty">
                   No matching tasks.
                 </p>
               )}
 
-              {/* Individual Task Cards */}
+              {/* INDIVIDUAL TASK CARDS */}
 
               {column.items.map((task) => (
                 <article
@@ -885,6 +1059,9 @@ function ProjectTasks() {
                     handleDragStart(e, task)
                   }
                 >
+
+                  {/* TASK PRIORITY */}
+
                   <div className="kanban-card-top">
                     <span
                       className={`task-priority ${task.priority}`}
@@ -897,6 +1074,8 @@ function ProjectTasks() {
                     )}
                   </div>
 
+                  {/* TASK TITLE AND DESCRIPTION */}
+
                   <h3>{task.title}</h3>
 
                   <p>
@@ -904,7 +1083,7 @@ function ProjectTasks() {
                       "No description provided."}
                   </p>
 
-                  {/* Assigned Member */}
+                  {/* ASSIGNED MEMBER */}
 
                   <div className="task-assignee">
                     <User size={17} />
@@ -922,7 +1101,7 @@ function ProjectTasks() {
                     </span>
                   </div>
 
-                  {/* Due Date */}
+                  {/* DUE DATE */}
 
                   <div className="task-date">
                     <CalendarDays size={16} />
@@ -934,9 +1113,12 @@ function ProjectTasks() {
                       : "No due date"}
                   </div>
 
-                  {/* Task Actions */}
+                  {/* TASK ACTIONS */}
 
                   <div className="kanban-actions">
+
+                    {/* STATUS DROPDOWN */}
+
                     <select
                       aria-label={`Status of ${task.title}`}
                       value={task.status}
@@ -964,7 +1146,7 @@ function ProjectTasks() {
                       </option>
                     </select>
 
-                    {/* Owner Only Edit Button */}
+                    {/* OWNER ONLY EDIT BUTTON */}
 
                     {isOwner && (
                       <button
@@ -983,7 +1165,7 @@ function ProjectTasks() {
                       </button>
                     )}
 
-                    {/* Owner Only Delete Button */}
+                    {/* OWNER ONLY DELETE BUTTON */}
 
                     {isOwner && (
                       <button
@@ -1001,6 +1183,7 @@ function ProjectTasks() {
                         <Trash2 size={17} />
                       </button>
                     )}
+
                   </div>
                 </article>
               ))}
