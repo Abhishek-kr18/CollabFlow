@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const Task = require("../models/Task");
 const Project = require("../models/Project");
 
+const {
+  createNotification,
+} = require("../services/notificationService");
+
 // CHECK PROJECT OWNER
 const isProjectOwner = (project, userId) => {
   return String(project.owner) === String(userId);
@@ -36,7 +40,49 @@ const isValidAssignee = (project, userId) => {
   return hasProjectAccess(project, userId);
 };
 
-// SEND REAL-TIME TASK NOTIFICATIONS
+// CREATE PERSISTENT TASK NOTIFICATION
+const sendTaskNotification = async (
+  req,
+  project,
+  task,
+  recipient,
+  type,
+  title,
+  message
+) => {
+  try {
+    if (!recipient) return;
+
+    // CHECK CURRENT PROJECT ACCESS
+    const currentProject = await Project.findById(
+      project._id
+    ).select("owner members");
+
+    if (
+      !currentProject ||
+      !hasProjectAccess(currentProject, recipient)
+    ) {
+      return;
+    }
+
+    await createNotification(req, {
+      recipient,
+      sender: req.user._id,
+      type,
+      title,
+      message,
+      project: project._id,
+      task: task._id,
+    });
+  } catch (error) {
+    console.error(
+      "Task notification creation error:",
+      error.message
+    );
+  }
+};
+
+// SEND REAL-TIME TASK UPDATES
 const notifyTaskUpdate = async (
   req,
   projectId,
@@ -64,7 +110,7 @@ const notifyTaskUpdate = async (
       String(project.owner),
       ...(project.members || []).map(
         (member) => String(member.user)
-      )
+      ),
     ]);
 
     // GET CONNECTED SOCKETS IN PROJECT ROOM
@@ -92,7 +138,7 @@ const notifyTaskUpdate = async (
 
       connectedSocket.emit("tasks-updated", {
         projectId: normalizedProjectId,
-        action
+        action,
       });
     }
 
@@ -102,7 +148,7 @@ const notifyTaskUpdate = async (
         affectedUsers
           .filter(Boolean)
           .map(String)
-      )
+      ),
     ];
 
     for (const userId of uniqueUserIds) {
@@ -114,9 +160,7 @@ const notifyTaskUpdate = async (
     console.log(
       `Real-time task event: ${action}`
     );
-
   } catch (error) {
-    // SOCKET ERRORS SHOULD NOT FAIL DATABASE OPERATIONS
     console.error(
       "Task notification error:",
       error.message
@@ -136,7 +180,7 @@ const handleError = (res, error, action) => {
     success: false,
     message: invalidInput
       ? error.message
-      : "Internal server error"
+      : "Internal server error",
   });
 };
 
@@ -150,20 +194,20 @@ const createTask = async (req, res) => {
       description,
       priority,
       dueDate,
-      assignedTo = null
+      assignedTo = null,
     } = req.body || {};
 
     if (!mongoose.isValidObjectId(projectId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Task title is required"
+        message: "Task title is required",
       });
     }
 
@@ -175,7 +219,7 @@ const createTask = async (req, res) => {
     ) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
@@ -183,7 +227,7 @@ const createTask = async (req, res) => {
     if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
-        message: "Only the project owner can create tasks"
+        message: "Only the project owner can create tasks",
       });
     }
 
@@ -191,7 +235,7 @@ const createTask = async (req, res) => {
     if (!isValidAssignee(project, assignedTo)) {
       return res.status(400).json({
         success: false,
-        message: "Assigned user must belong to this project"
+        message: "Assigned user must belong to this project",
       });
     }
 
@@ -202,7 +246,7 @@ const createTask = async (req, res) => {
       dueDate,
       assignedTo,
       project: projectId,
-      createdBy: req.user._id
+      createdBy: req.user._id,
     });
 
     await task.populate("assignedTo", "name email");
@@ -215,12 +259,24 @@ const createTask = async (req, res) => {
       [assignedTo]
     );
 
+    // SEND TASK ASSIGNMENT NOTIFICATION
+    if (assignedTo) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        assignedTo,
+        "task-assigned",
+        "New task assigned",
+        `${req.user.name || "Project owner"} assigned you "${task.title}" in ${project.name}.`
+      );
+    }
+
     return res.status(201).json({
       success: true,
       message: "Task created successfully",
-      task
+      task,
     });
-
   } catch (error) {
     return handleError(res, error, "Create task");
   }
@@ -234,7 +290,7 @@ const getTasks = async (req, res) => {
     if (!mongoose.isValidObjectId(projectId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -246,21 +302,20 @@ const getTasks = async (req, res) => {
     ) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
     const tasks = await Task.find({
-      project: projectId
+      project: projectId,
     })
       .populate("assignedTo", "name email")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
-      tasks
+      tasks,
     });
-
   } catch (error) {
     return handleError(res, error, "Get tasks");
   }
@@ -274,8 +329,8 @@ const getMyTasks = async (req, res) => {
     const projects = await Project.find({
       $or: [
         { owner: userId },
-        { "members.user": userId }
-      ]
+        { "members.user": userId },
+      ],
     }).select("_id");
 
     const projectIds = projects.map(
@@ -284,7 +339,7 @@ const getMyTasks = async (req, res) => {
 
     const tasks = await Task.find({
       assignedTo: userId,
-      project: { $in: projectIds }
+      project: { $in: projectIds },
     })
       .populate("project", "name description status")
       .populate("assignedTo", "name email")
@@ -304,16 +359,15 @@ const getMyTasks = async (req, res) => {
 
       completed: tasks.filter(
         (task) => task.status === "completed"
-      ).length
+      ).length,
     };
 
     return res.status(200).json({
       success: true,
       message: "Assigned tasks fetched successfully",
       stats,
-      tasks
+      tasks,
     });
-
   } catch (error) {
     return handleError(res, error, "Get my tasks");
   }
@@ -328,7 +382,7 @@ const updateTask = async (req, res) => {
     if (!mongoose.isValidObjectId(taskId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid task ID"
+        message: "Invalid task ID",
       });
     }
 
@@ -337,7 +391,7 @@ const updateTask = async (req, res) => {
     if (!task) {
       return res.status(404).json({
         success: false,
-        message: "Task not found"
+        message: "Task not found",
       });
     }
 
@@ -349,7 +403,7 @@ const updateTask = async (req, res) => {
     ) {
       return res.status(404).json({
         success: false,
-        message: "Task not found or access denied"
+        message: "Task not found or access denied",
       });
     }
 
@@ -366,7 +420,7 @@ const updateTask = async (req, res) => {
     if (!isOwner && !isAssignedUser) {
       return res.status(403).json({
         success: false,
-        message: "You are not allowed to update this task"
+        message: "You are not allowed to update this task",
       });
     }
 
@@ -377,7 +431,7 @@ const updateTask = async (req, res) => {
           "status",
           "priority",
           "dueDate",
-          "assignedTo"
+          "assignedTo",
         ]
       : ["status"];
 
@@ -386,7 +440,7 @@ const updateTask = async (req, res) => {
     if (requestedFields.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "No update fields provided"
+        message: "No update fields provided",
       });
     }
 
@@ -399,7 +453,7 @@ const updateTask = async (req, res) => {
         success: false,
         message: isOwner
           ? "Invalid task update fields"
-          : "Members can only update task status"
+          : "Members can only update task status",
       });
     }
 
@@ -413,7 +467,7 @@ const updateTask = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Valid task title is required"
+        message: "Valid task title is required",
       });
     }
 
@@ -422,7 +476,7 @@ const updateTask = async (req, res) => {
       if (!isValidAssignee(project, updates.assignedTo)) {
         return res.status(400).json({
           success: false,
-          message: "Assigned user must belong to this project"
+          message: "Assigned user must belong to this project",
         });
       }
     }
@@ -432,11 +486,24 @@ const updateTask = async (req, res) => {
       ? String(task.assignedTo)
       : null;
 
+    // SAVE PREVIOUS TASK STATUS
+    const previousStatus = task.status;
+
+    // APPLY ALLOWED UPDATES
     allowedFields.forEach((field) => {
       if (updates[field] !== undefined) {
         task[field] = updates[field];
       }
     });
+
+    // CHECK WHETHER TASK DETAILS ACTUALLY CHANGED
+    const taskDetailsChanged = [
+      "title",
+      "description",
+      "priority",
+      "dueDate",
+      "status",
+    ].some((field) => task.isModified(field));
 
     await task.save();
 
@@ -454,16 +521,81 @@ const updateTask = async (req, res) => {
       "updated",
       [
         previousAssignedUser,
-        currentAssignedUser
+        currentAssignedUser,
       ]
     );
+
+    // CHECK IF ASSIGNMENT CHANGED
+    const assignmentChanged =
+      previousAssignedUser !== currentAssignedUser;
+
+    const senderName =
+      req.user.name || "A team member";
+
+    // NOTIFY PREVIOUS ASSIGNED USER
+    if (assignmentChanged && previousAssignedUser) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        previousAssignedUser,
+        "task-reassigned",
+        "Task assignment removed",
+        `You are no longer assigned to "${task.title}" in ${project.name}.`
+      );
+    }
+
+    // NOTIFY NEW ASSIGNED USER
+    if (assignmentChanged && currentAssignedUser) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        currentAssignedUser,
+        "task-assigned",
+        "New task assigned",
+        `${senderName} assigned you "${task.title}" in ${project.name}.`
+      );
+    }
+
+    // NOTIFY PROJECT OWNER WHEN TASK IS COMPLETED
+    if (
+      previousStatus !== "completed" &&
+      task.status === "completed"
+    ) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        project.owner,
+        "task-completed",
+        "Task completed",
+        `${senderName} completed "${task.title}" in ${project.name}.`
+      );
+    }
+
+    // NOTIFY ASSIGNED USER WHEN TASK DETAILS CHANGE
+    if (
+      !assignmentChanged &&
+      currentAssignedUser &&
+      taskDetailsChanged
+    ) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        currentAssignedUser,
+        "task-updated",
+        "Task updated",
+        `${senderName} updated "${task.title}" in ${project.name}.`
+      );
+    }
 
     return res.status(200).json({
       success: true,
       message: "Task updated successfully",
-      task
+      task,
     });
-
   } catch (error) {
     return handleError(res, error, "Update task");
   }
@@ -477,7 +609,7 @@ const deleteTask = async (req, res) => {
     if (!mongoose.isValidObjectId(taskId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid task ID"
+        message: "Invalid task ID",
       });
     }
 
@@ -486,7 +618,7 @@ const deleteTask = async (req, res) => {
     if (!task) {
       return res.status(404).json({
         success: false,
-        message: "Task not found"
+        message: "Task not found",
       });
     }
 
@@ -498,7 +630,7 @@ const deleteTask = async (req, res) => {
     ) {
       return res.status(404).json({
         success: false,
-        message: "Task not found or access denied"
+        message: "Task not found or access denied",
       });
     }
 
@@ -506,7 +638,7 @@ const deleteTask = async (req, res) => {
     if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
-        message: "Only the project owner can delete tasks"
+        message: "Only the project owner can delete tasks",
       });
     }
 
@@ -524,11 +656,23 @@ const deleteTask = async (req, res) => {
       [assignedUser]
     );
 
+    // NOTIFY ASSIGNED USER ABOUT TASK DELETION
+    if (assignedUser) {
+      await sendTaskNotification(
+        req,
+        project,
+        task,
+        assignedUser,
+        "task-deleted",
+        "Task deleted",
+        `${req.user.name || "Project owner"} deleted "${task.title}" from ${project.name}.`
+      );
+    }
+
     return res.status(200).json({
       success: true,
-      message: "Task deleted successfully"
+      message: "Task deleted successfully",
     });
-
   } catch (error) {
     return handleError(res, error, "Delete task");
   }
@@ -539,5 +683,5 @@ module.exports = {
   getTasks,
   getMyTasks,
   updateTask,
-  deleteTask
+  deleteTask,
 };

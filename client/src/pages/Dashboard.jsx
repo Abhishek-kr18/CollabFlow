@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import api from "../services/api";
 import "./Dashboard.css";
+import NotificationBell from "../components/NotificationBell";
 
 import {
   FolderOpen,
@@ -53,11 +54,10 @@ function Dashboard() {
           Authorization: `Bearer ${token}`,
         };
 
-        const [profileResponse, projectsResponse] =
-          await Promise.all([
-            api.get("/auth/profile", { headers }),
-            api.get("/projects", { headers }),
-          ]);
+        const [profileResponse, projectsResponse] = await Promise.all([
+          api.get("/auth/profile", { headers }),
+          api.get("/projects", { headers }),
+        ]);
 
         if (!active) return;
 
@@ -116,32 +116,21 @@ function Dashboard() {
       };
 
       if (editingId) {
-        const response = await api.put(
-          `/projects/${editingId}`,
-          projectData,
-          { headers }
-        );
+        const response = await api.put(`/projects/${editingId}`, projectData, {
+          headers,
+        });
 
         setProjects((previous) =>
           previous.map((project) =>
-            project._id === editingId
-              ? response.data.project
-              : project
-          )
+            project._id === editingId ? response.data.project : project,
+          ),
         );
 
         setSuccess("Project updated successfully!");
       } else {
-        const response = await api.post(
-          "/projects",
-          projectData,
-          { headers }
-        );
+        const response = await api.post("/projects", projectData, { headers });
 
-        setProjects((previous) => [
-          response.data.project,
-          ...previous,
-        ]);
+        setProjects((previous) => [response.data.project, ...previous]);
 
         setSuccess("Project created successfully!");
       }
@@ -155,10 +144,7 @@ function Dashboard() {
         return;
       }
 
-      setProjectError(
-        err.response?.data?.message ||
-          "Failed to save project."
-      );
+      setProjectError(err.response?.data?.message || "Failed to save project.");
     } finally {
       setSaving(false);
     }
@@ -168,16 +154,9 @@ function Dashboard() {
   const isProjectOwner = (project) => {
     const userId = user?._id || user?.id;
 
-    const ownerId =
-      project.owner?._id ||
-      project.owner?.id ||
-      project.owner;
+    const ownerId = project.owner?._id || project.owner?.id || project.owner;
 
-    return Boolean(
-      userId &&
-        ownerId &&
-        String(userId) === String(ownerId)
-    );
+    return Boolean(userId && ownerId && String(userId) === String(ownerId));
   };
 
   // Edit project
@@ -206,7 +185,7 @@ function Dashboard() {
   // Delete project
   const handleDeleteProject = async (projectId) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this project?"
+      "Are you sure you want to delete this project?",
     );
 
     if (!confirmed) return;
@@ -230,9 +209,7 @@ function Dashboard() {
       });
 
       setProjects((previous) =>
-        previous.filter(
-          (project) => project._id !== projectId
-        )
+        previous.filter((project) => project._id !== projectId),
       );
 
       if (editingId === projectId) {
@@ -247,8 +224,7 @@ function Dashboard() {
       }
 
       setProjectError(
-        err.response?.data?.message ||
-          "Failed to delete project."
+        err.response?.data?.message || "Failed to delete project.",
       );
     } finally {
       setDeletingId(null);
@@ -304,8 +280,7 @@ function Dashboard() {
 
     grid: {
       display: "grid",
-      gridTemplateColumns:
-        "repeat(auto-fit, minmax(250px, 1fr))",
+      gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
       gap: "16px",
     },
 
@@ -321,12 +296,11 @@ function Dashboard() {
 
   const totalProjects = projects.length;
 
-  const describedProjects = projects.filter(
-    (project) => project.description?.trim()
+  const describedProjects = projects.filter((project) =>
+    project.description?.trim(),
   ).length;
 
-  const undescribedProjects =
-    totalProjects - describedProjects;
+  const undescribedProjects = totalProjects - describedProjects;
 
   // Loading screen
   if (loading) {
@@ -353,6 +327,8 @@ function Dashboard() {
 
           {user && (
             <div className="dashboard-profile">
+              <NotificationBell />
+
               <div className="profile-avatar">
                 {user.name?.charAt(0).toUpperCase()}
               </div>
@@ -378,9 +354,7 @@ function Dashboard() {
         {user && (
           <section className="welcome-banner">
             <h2>Welcome back, {user.name}!</h2>
-            <p>
-              Organize your work and bring your ideas to life.
-            </p>
+            <p>Organize your work and bring your ideas to life.</p>
           </section>
         )}
 
@@ -434,9 +408,7 @@ function Dashboard() {
         {/* Create and edit project form */}
 
         <section style={styles.card}>
-          <h2>
-            {editingId ? "Edit Project" : "Create New Project"}
-          </h2>
+          <h2>{editingId ? "Edit Project" : "Create New Project"}</h2>
 
           <form onSubmit={handleSaveProject}>
             <input
@@ -454,9 +426,7 @@ function Dashboard() {
               placeholder="Project Description"
               aria-label="Project Description"
               value={description}
-              onChange={(e) =>
-                setDescription(e.target.value)
-              }
+              onChange={(e) => setDescription(e.target.value)}
               disabled={busy}
               style={{
                 ...styles.input,
@@ -476,8 +446,8 @@ function Dashboard() {
                 {saving
                   ? "Saving..."
                   : editingId
-                  ? "Update Project"
-                  : "Create Project"}
+                    ? "Update Project"
+                    : "Create Project"}
               </button>
 
               {editingId && (
@@ -506,9 +476,7 @@ function Dashboard() {
               <p>Manage and track your projects.</p>
             </div>
 
-            <span className="project-count">
-              {projects.length} Projects
-            </span>
+            <span className="project-count">{projects.length} Projects</span>
           </div>
 
           {projects.length === 0 ? (
@@ -523,10 +491,7 @@ function Dashboard() {
                 const isOwner = isProjectOwner(project);
 
                 return (
-                  <article
-                    key={project._id}
-                    className="project-card"
-                  >
+                  <article key={project._id} className="project-card">
                     <div className="project-card-top">
                       <div className="project-card-icon">
                         <FolderOpen size={26} />
@@ -541,9 +506,7 @@ function Dashboard() {
 
                         <span
                           className={`project-role ${
-                            isOwner
-                              ? "owner-role"
-                              : "member-role"
+                            isOwner ? "owner-role" : "member-role"
                           }`}
                         >
                           {isOwner ? "Owner" : "Member"}
@@ -554,8 +517,7 @@ function Dashboard() {
                     <h3>{project.name}</h3>
 
                     <p className="project-description">
-                      {project.description ||
-                        "No description provided."}
+                      {project.description || "No description provided."}
                     </p>
 
                     <div className="project-card-actions">
@@ -565,9 +527,7 @@ function Dashboard() {
                         type="button"
                         className="view-tasks-btn"
                         onClick={() =>
-                          navigate(
-                            `/projects/${project._id}/tasks`
-                          )
+                          navigate(`/projects/${project._id}/tasks`)
                         }
                         disabled={busy}
                       >
@@ -583,9 +543,7 @@ function Dashboard() {
                           className="edit-project-btn"
                           title="Edit Project"
                           aria-label="Edit Project"
-                          onClick={() =>
-                            handleEditProject(project)
-                          }
+                          onClick={() => handleEditProject(project)}
                           disabled={busy}
                         >
                           <Pencil size={18} />
@@ -598,17 +556,13 @@ function Dashboard() {
                         type="button"
                         className="manage-team-btn"
                         onClick={() =>
-                          navigate(
-                            `/projects/${project._id}/team`
-                          )
+                          navigate(`/projects/${project._id}/team`)
                         }
                         disabled={busy}
                       >
                         <Users size={18} />
 
-                        {isOwner
-                          ? "Manage Team"
-                          : "View Team"}
+                        {isOwner ? "Manage Team" : "View Team"}
                       </button>
 
                       {/* Delete project - Owner only */}
@@ -619,9 +573,7 @@ function Dashboard() {
                           className="delete-project-btn"
                           title="Delete Project"
                           aria-label="Delete Project"
-                          onClick={() =>
-                            handleDeleteProject(project._id)
-                          }
+                          onClick={() => handleDeleteProject(project._id)}
                           disabled={busy}
                         >
                           <Trash2 size={18} />

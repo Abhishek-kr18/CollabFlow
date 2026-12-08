@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const User = require("../models/User");
 
+const {
+  createNotification,
+} = require("../services/notificationService");
+
 // NOTIFY USERS ABOUT PROJECT CHANGES
 const notifyUsers = (req, userIds) => {
   const io = req.app.get("io");
@@ -9,7 +13,7 @@ const notifyUsers = (req, userIds) => {
   if (!io) return;
 
   const uniqueIds = [
-    ...new Set(userIds.filter(Boolean).map(String))
+    ...new Set(userIds.filter(Boolean).map(String)),
   ];
 
   uniqueIds.forEach((userId) => {
@@ -23,7 +27,7 @@ const getProjectUserIds = (project) => {
     project.owner?._id || project.owner,
     ...(project.members || []).map(
       (member) => member.user?._id || member.user
-    )
+    ),
   ];
 };
 
@@ -35,7 +39,7 @@ const createProject = async (req, res) => {
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Project name is required"
+        message: "Project name is required",
       });
     }
 
@@ -46,7 +50,7 @@ const createProject = async (req, res) => {
           ? description.trim()
           : "",
       owner: req.user._id,
-      members: []
+      members: [],
     });
 
     // REAL-TIME PROJECT NOTIFICATION
@@ -55,15 +59,14 @@ const createProject = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Project created successfully",
-      project
+      project,
     });
-
   } catch (error) {
     console.error("Create project error:", error.message);
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -74,21 +77,20 @@ const getProjects = async (req, res) => {
     const projects = await Project.find({
       $or: [
         { owner: req.user._id },
-        { "members.user": req.user._id }
-      ]
+        { "members.user": req.user._id },
+      ],
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
-      projects
+      projects,
     });
-
   } catch (error) {
     console.error("Get projects error:", error.message);
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -104,7 +106,7 @@ const updateProject = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Valid project name is required"
+        message: "Valid project name is required",
       });
     }
 
@@ -114,7 +116,7 @@ const updateProject = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Description must be a string"
+        message: "Description must be a string",
       });
     }
 
@@ -131,26 +133,26 @@ const updateProject = async (req, res) => {
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({
         success: false,
-        message: "No valid fields to update"
+        message: "No valid fields to update",
       });
     }
 
     const project = await Project.findOneAndUpdate(
       {
         _id: req.params.id,
-        owner: req.user._id
+        owner: req.user._id,
       },
       { $set: updates },
       {
         new: true,
-        runValidators: true
+        runValidators: true,
       }
     );
 
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
@@ -160,14 +162,13 @@ const updateProject = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Project updated successfully",
-      project
+      project,
     });
-
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -175,7 +176,7 @@ const updateProject = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -185,13 +186,13 @@ const deleteProject = async (req, res) => {
   try {
     const project = await Project.findOneAndDelete({
       _id: req.params.id,
-      owner: req.user._id
+      owner: req.user._id,
     });
 
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
@@ -213,7 +214,7 @@ const deleteProject = async (req, res) => {
             "project-access-revoked",
             {
               projectId,
-              reason: "project-deleted"
+              reason: "project-deleted",
             }
           );
         });
@@ -221,16 +222,38 @@ const deleteProject = async (req, res) => {
       notifyUsers(req, getProjectUserIds(project));
     }
 
+    // SAVE PROJECT DELETION NOTIFICATIONS
+    const memberIds = [
+      ...new Set(
+        (project.members || [])
+          .map((member) => member.user)
+          .filter(Boolean)
+          .map(String)
+      ),
+    ];
+
+    for (const memberId of memberIds) {
+      await createNotification(req, {
+        recipient: memberId,
+        sender: req.user._id,
+        type: "project-removed",
+        title: "Project deleted",
+        message:
+          "A project you were a member of has been deleted by its owner.",
+        project: null,
+        task: null,
+      });
+    }
+
     return res.status(200).json({
       success: true,
-      message: "Project deleted successfully"
+      message: "Project deleted successfully",
     });
-
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -238,7 +261,7 @@ const deleteProject = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -251,44 +274,44 @@ const addMember = async (req, res) => {
     if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Email address is required"
+        message: "Email address is required",
       });
     }
 
     if (!["admin", "member"].includes(role)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid member role"
+        message: "Invalid member role",
       });
     }
 
     const project = await Project.findOne({
       _id: req.params.id,
-      owner: req.user._id
+      owner: req.user._id,
     });
 
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
     const user = await User.findOne({
-      email: email.trim().toLowerCase()
+      email: email.trim().toLowerCase(),
     }).select("_id name email");
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "No registered user found with this email"
+        message: "No registered user found with this email",
       });
     }
 
     if (project.owner.toString() === user._id.toString()) {
       return res.status(400).json({
         success: false,
-        message: "Project owner cannot be added as a member"
+        message: "Project owner cannot be added as a member",
       });
     }
 
@@ -296,27 +319,27 @@ const addMember = async (req, res) => {
       {
         _id: project._id,
         owner: req.user._id,
-        "members.user": { $ne: user._id }
+        "members.user": { $ne: user._id },
       },
       {
         $push: {
           members: {
             user: user._id,
             role,
-            joinedAt: new Date()
-          }
-        }
+            joinedAt: new Date(),
+          },
+        },
       },
       {
         new: true,
-        runValidators: true
+        runValidators: true,
       }
     ).populate("members.user", "name email");
 
     if (!updatedProject) {
       return res.status(409).json({
         success: false,
-        message: "User is already a member or access has changed"
+        message: "User is already a member or access has changed",
       });
     }
 
@@ -327,7 +350,7 @@ const addMember = async (req, res) => {
       io.to(`user:${user._id}`).emit(
         "project-access-granted",
         {
-          projectId: String(updatedProject._id)
+          projectId: String(updatedProject._id),
         }
       );
 
@@ -337,17 +360,28 @@ const addMember = async (req, res) => {
       );
     }
 
+    // SAVE PROJECT INVITATION NOTIFICATION
+    await createNotification(req, {
+      recipient: user._id,
+      sender: req.user._id,
+      type: "project-invitation",
+      title: "Added to a project",
+      message:
+        `${req.user.name || "Project owner"} added you to "${updatedProject.name}" as a ${role}.`,
+      project: updatedProject._id,
+      task: null,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Member added successfully",
-      members: updatedProject.members
+      members: updatedProject.members,
     });
-
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -355,7 +389,7 @@ const addMember = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -367,8 +401,8 @@ const getMembers = async (req, res) => {
       _id: req.params.id,
       $or: [
         { owner: req.user._id },
-        { "members.user": req.user._id }
-      ]
+        { "members.user": req.user._id },
+      ],
     })
       .populate("owner", "name email")
       .populate("members.user", "name email");
@@ -376,21 +410,20 @@ const getMembers = async (req, res) => {
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project not found or access denied"
+        message: "Project not found or access denied",
       });
     }
 
     return res.status(200).json({
       success: true,
       owner: project.owner,
-      members: project.members
+      members: project.members,
     });
-
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -398,7 +431,7 @@ const getMembers = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -411,7 +444,7 @@ const removeMember = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(memberId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid member ID"
+        message: "Invalid member ID",
       });
     }
 
@@ -419,14 +452,14 @@ const removeMember = async (req, res) => {
       {
         _id: id,
         owner: req.user._id,
-        "members.user": memberId
+        "members.user": memberId,
       },
       {
         $pull: {
           members: {
-            user: memberId
-          }
-        }
+            user: memberId,
+          },
+        },
       },
       { new: true }
     ).populate("members.user", "name email");
@@ -434,18 +467,18 @@ const removeMember = async (req, res) => {
     if (!project) {
       return res.status(404).json({
         success: false,
-        message: "Project or member not found, or access denied"
+        message: "Project or member not found, or access denied",
       });
     }
+
+    const normalizedMemberId =
+      new mongoose.Types.ObjectId(memberId).toString();
 
     // REVOKE SOCKET ROOM ACCESS
     const io = req.app.get("io");
 
     if (io) {
       const projectId = String(project._id);
-
-      const normalizedMemberId =
-        new mongoose.Types.ObjectId(memberId).toString();
 
       const projectRoom = `project:${projectId}`;
       const userRoom = `user:${normalizedMemberId}`;
@@ -458,28 +491,39 @@ const removeMember = async (req, res) => {
         "project-access-revoked",
         {
           projectId,
-          reason: "member-removed"
+          reason: "member-removed",
         }
       );
 
       // NOTIFY ALL AFFECTED USERS
       notifyUsers(req, [
         ...getProjectUserIds(project),
-        normalizedMemberId
+        normalizedMemberId,
       ]);
     }
+
+    // SAVE PROJECT REMOVAL NOTIFICATION
+    await createNotification(req, {
+      recipient: normalizedMemberId,
+      sender: req.user._id,
+      type: "project-removed",
+      title: "Project access removed",
+      message:
+        "Your access to a project has been removed by the project owner.",
+      project: null,
+      task: null,
+    });
 
     return res.status(200).json({
       success: true,
       message: "Member removed successfully",
-      members: project.members
+      members: project.members,
     });
-
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
-        message: "Invalid project ID"
+        message: "Invalid project ID",
       });
     }
 
@@ -487,7 +531,7 @@ const removeMember = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error"
+      message: "Internal server error",
     });
   }
 };
@@ -499,5 +543,5 @@ module.exports = {
   deleteProject,
   addMember,
   getMembers,
-  removeMember
+  removeMember,
 };
