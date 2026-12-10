@@ -1,5 +1,5 @@
-
 import Projects from "./pages/Projects";
+import Team from "./pages/Team";
 import { useEffect } from "react";
 
 import {
@@ -72,6 +72,7 @@ function App() {
         <Route path="/activities" element={<ActivityLogs />} />
 
         <Route path="/projects" element={<Projects />} />
+        <Route path="/team" element={<Team />} />
       </Routes>
     </BrowserRouter>
   );

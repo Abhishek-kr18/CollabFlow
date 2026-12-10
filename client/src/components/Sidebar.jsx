@@ -86,7 +86,11 @@ function Sidebar() {
 
         {/* TEAM */}
 
-        <button className="sidebar-link" disabled>
+        {/* TEAM */}
+        <button
+          className={`sidebar-link ${currentPath === "/team" ? "active" : ""}`}
+          onClick={() => navigate("/team")}
+        >
           <Users size={20} />
           Team
         </button>
