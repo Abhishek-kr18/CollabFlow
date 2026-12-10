@@ -12,6 +12,7 @@ const projectRoutes = require("./routes/projectRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const activityRoutes = require("./routes/activityRoutes");
+const teamRoutes = require("./routes/teamRoutes");
 
 // Import socket authentication middleware
 const socketAuth = require("./middleware/socketAuthMiddleware");
@@ -56,6 +57,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/activities", activityRoutes);
+app.use("/api/team", teamRoutes);
 app.use("/api/notifications", notificationRoutes);
 
 
