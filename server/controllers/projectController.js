@@ -6,7 +6,12 @@ const {
   createNotification,
 } = require("../services/notificationService");
 
+const {
+  createActivity,
+} = require("../services/activityService");
+
 // NOTIFY USERS ABOUT PROJECT CHANGES
+
 const notifyUsers = (req, userIds) => {
   const io = req.app.get("io");
 
@@ -22,6 +27,7 @@ const notifyUsers = (req, userIds) => {
 };
 
 // GET ALL PROJECT USER IDS
+
 const getProjectUserIds = (project) => {
   return [
     project.owner?._id || project.owner,
@@ -32,6 +38,7 @@ const getProjectUserIds = (project) => {
 };
 
 // CREATE PROJECT
+
 const createProject = async (req, res) => {
   try {
     const { name, description } = req.body || {};
@@ -53,7 +60,19 @@ const createProject = async (req, res) => {
       members: [],
     });
 
+    // RECORD PROJECT CREATION ACTIVITY
+
+    await createActivity(req, {
+      project: project._id,
+      action: "project-created",
+      description: `Created project "${project.name}".`,
+      metadata: {
+        projectName: project.name,
+      },
+    });
+
     // REAL-TIME PROJECT NOTIFICATION
+
     notifyUsers(req, [req.user._id]);
 
     return res.status(201).json({
@@ -72,6 +91,7 @@ const createProject = async (req, res) => {
 };
 
 // GET OWN AND SHARED PROJECTS
+
 const getProjects = async (req, res) => {
   try {
     const projects = await Project.find({
@@ -96,6 +116,7 @@ const getProjects = async (req, res) => {
 };
 
 // UPDATE PROJECT
+
 const updateProject = async (req, res) => {
   try {
     const { name, description } = req.body || {};
@@ -156,7 +177,20 @@ const updateProject = async (req, res) => {
       });
     }
 
+    // RECORD PROJECT UPDATE ACTIVITY
+
+    await createActivity(req, {
+      project: project._id,
+      action: "project-updated",
+      description: `Updated project "${project.name}".`,
+      metadata: {
+        projectName: project.name,
+        updatedFields: Object.keys(updates),
+      },
+    });
+
     // NOTIFY PROJECT USERS
+
     notifyUsers(req, getProjectUserIds(project));
 
     return res.status(200).json({
@@ -182,6 +216,7 @@ const updateProject = async (req, res) => {
 };
 
 // DELETE PROJECT
+
 const deleteProject = async (req, res) => {
   try {
     const project = await Project.findOneAndDelete({
@@ -196,7 +231,19 @@ const deleteProject = async (req, res) => {
       });
     }
 
+    // RECORD PROJECT DELETION ACTIVITY
+
+    await createActivity(req, {
+      project: project._id,
+      action: "project-deleted",
+      description: `Deleted project "${project.name}".`,
+      metadata: {
+        projectName: project.name,
+      },
+    });
+
     // SOCKET.IO PROJECT ROOM CLEANUP
+
     const io = req.app.get("io");
 
     if (io) {
@@ -204,9 +251,11 @@ const deleteProject = async (req, res) => {
       const roomName = `project:${projectId}`;
 
       // REMOVE ALL USERS FROM PROJECT ROOM
+
       io.in(roomName).socketsLeave(roomName);
 
       // NOTIFY PROJECT OWNER AND MEMBERS
+
       getProjectUserIds(project)
         .filter(Boolean)
         .forEach((userId) => {
@@ -223,6 +272,7 @@ const deleteProject = async (req, res) => {
     }
 
     // SAVE PROJECT DELETION NOTIFICATIONS
+
     const memberIds = [
       ...new Set(
         (project.members || [])
@@ -267,6 +317,7 @@ const deleteProject = async (req, res) => {
 };
 
 // ADD PROJECT MEMBER
+
 const addMember = async (req, res) => {
   try {
     const { email, role = "member" } = req.body || {};
@@ -343,7 +394,22 @@ const addMember = async (req, res) => {
       });
     }
 
+    // RECORD MEMBER ADDED ACTIVITY
+
+    await createActivity(req, {
+      project: updatedProject._id,
+      action: "member-added",
+      description: `Added ${user.name} to "${updatedProject.name}" as a ${role}.`,
+      metadata: {
+        memberId: String(user._id),
+        memberName: user.name,
+        projectName: updatedProject.name,
+        role,
+      },
+    });
+
     // REAL-TIME MEMBER NOTIFICATION
+
     const io = req.app.get("io");
 
     if (io) {
@@ -361,6 +427,7 @@ const addMember = async (req, res) => {
     }
 
     // SAVE PROJECT INVITATION NOTIFICATION
+
     await createNotification(req, {
       recipient: user._id,
       sender: req.user._id,
@@ -395,6 +462,7 @@ const addMember = async (req, res) => {
 };
 
 // GET PROJECT MEMBERS
+
 const getMembers = async (req, res) => {
   try {
     const project = await Project.findOne({
@@ -437,6 +505,7 @@ const getMembers = async (req, res) => {
 };
 
 // REMOVE PROJECT MEMBER
+
 const removeMember = async (req, res) => {
   try {
     const { id, memberId } = req.params;
@@ -475,6 +544,7 @@ const removeMember = async (req, res) => {
       new mongoose.Types.ObjectId(memberId).toString();
 
     // REVOKE SOCKET ROOM ACCESS
+
     const io = req.app.get("io");
 
     if (io) {
@@ -484,9 +554,11 @@ const removeMember = async (req, res) => {
       const userRoom = `user:${normalizedMemberId}`;
 
       // REMOVE MEMBER FROM PROJECT ROOM
+
       io.in(userRoom).socketsLeave(projectRoom);
 
       // NOTIFY REMOVED MEMBER
+
       io.to(userRoom).emit(
         "project-access-revoked",
         {
@@ -496,13 +568,27 @@ const removeMember = async (req, res) => {
       );
 
       // NOTIFY ALL AFFECTED USERS
+
       notifyUsers(req, [
         ...getProjectUserIds(project),
         normalizedMemberId,
       ]);
     }
 
+    // RECORD MEMBER REMOVAL ACTIVITY
+
+    await createActivity(req, {
+      project: project._id,
+      action: "member-removed",
+      description: `Removed a team member from "${project.name}".`,
+      metadata: {
+        memberId: normalizedMemberId,
+        projectName: project.name,
+      },
+    });
+
     // SAVE PROJECT REMOVAL NOTIFICATION
+
     await createNotification(req, {
       recipient: normalizedMemberId,
       sender: req.user._id,
@@ -535,6 +621,8 @@ const removeMember = async (req, res) => {
     });
   }
 };
+
+// EXPORT CONTROLLERS
 
 module.exports = {
   createProject,

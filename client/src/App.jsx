@@ -1,3 +1,5 @@
+
+import Projects from "./pages/Projects";
 import { useEffect } from "react";
 
 import {
@@ -5,7 +7,7 @@ import {
   Routes,
   Route,
   Navigate,
-  useLocation
+  useLocation,
 } from "react-router-dom";
 
 import MyTasks from "./pages/MyTasks";
@@ -14,12 +16,10 @@ import ProjectTasks from "./pages/ProjectTasks";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import ActivityLogs from "./pages/ActivityLogs";
 
 // Import Socket.IO services
-import {
-  connectSocket,
-  disconnectSocket
-} from "./services/socket";
+import { connectSocket, disconnectSocket } from "./services/socket";
 
 // MANAGE SOCKET CONNECTION
 function SocketManager() {
@@ -28,11 +28,7 @@ function SocketManager() {
   useEffect(() => {
     const token = sessionStorage.getItem("token");
 
-    const isPublicPage = [
-      "/",
-      "/login",
-      "/signup"
-    ].includes(location.pathname);
+    const isPublicPage = ["/", "/login", "/signup"].includes(location.pathname);
 
     if (token && !isPublicPage) {
       connectSocket();
@@ -55,49 +51,28 @@ function SocketManager() {
 function App() {
   return (
     <BrowserRouter>
-
       {/* SOCKET CONNECTION MANAGER */}
       <SocketManager />
 
       <Routes>
+        <Route path="/projects/:projectId/tasks" element={<ProjectTasks />} />
 
-        <Route
-          path="/projects/:projectId/tasks"
-          element={<ProjectTasks />}
-        />
+        <Route path="/projects/:projectId/team" element={<ProjectTeam />} />
 
-        <Route
-          path="/projects/:projectId/team"
-          element={<ProjectTeam />}
-        />
+        <Route path="/" element={<Navigate to="/login" replace />} />
 
-        <Route
-          path="/"
-          element={<Navigate to="/login" replace />}
-        />
+        <Route path="/my-tasks" element={<MyTasks />} />
 
-        <Route
-          path="/my-tasks"
-          element={<MyTasks />}
-        />
+        <Route path="/signup" element={<Signup />} />
 
-        <Route
-          path="/signup"
-          element={<Signup />}
-        />
+        <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        <Route path="/dashboard" element={<Dashboard />} />
 
-        <Route
-          path="/dashboard"
-          element={<Dashboard />}
-        />
+        <Route path="/activities" element={<ActivityLogs />} />
 
+        <Route path="/projects" element={<Projects />} />
       </Routes>
-
     </BrowserRouter>
   );
 }

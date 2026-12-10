@@ -3,15 +3,13 @@ import {
   LayoutDashboard,
   FolderOpen,
   ListTodo,
+  Activity,
   Users,
   Settings,
   LogOut,
 } from "lucide-react";
 
-import {
-  useNavigate,
-  useLocation,
-} from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 import "./Sidebar.css";
 
@@ -36,7 +34,6 @@ function Sidebar() {
       <p className="sidebar-label">WORKSPACE</p>
 
       <nav className="sidebar-menu">
-
         {/* DASHBOARD */}
 
         <button
@@ -51,13 +48,13 @@ function Sidebar() {
 
         {/* PROJECTS */}
 
+        {/* PROJECTS */}
+
         <button
           className={`sidebar-link ${
-            currentPath.startsWith("/projects")
-              ? "active"
-              : ""
+            currentPath.startsWith("/projects") ? "active" : ""
           }`}
-          onClick={() => navigate("/dashboard")}
+          onClick={() => navigate("/projects")}
         >
           <FolderOpen size={20} />
           Projects
@@ -75,6 +72,18 @@ function Sidebar() {
           My Tasks
         </button>
 
+        {/* ACTIVITY LOGS */}
+
+        <button
+          className={`sidebar-link ${
+            currentPath === "/activities" ? "active" : ""
+          }`}
+          onClick={() => navigate("/activities")}
+        >
+          <Activity size={20} />
+          Activity Logs
+        </button>
+
         {/* TEAM */}
 
         <button className="sidebar-link" disabled>
@@ -88,15 +97,11 @@ function Sidebar() {
           <Settings size={20} />
           Settings
         </button>
-
       </nav>
 
       {/* LOGOUT */}
 
-      <button
-        className="sidebar-logout"
-        onClick={handleLogout}
-      >
+      <button className="sidebar-logout" onClick={handleLogout}>
         <LogOut size={20} />
         Logout
       </button>
