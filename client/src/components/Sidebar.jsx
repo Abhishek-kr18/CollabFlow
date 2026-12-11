@@ -97,7 +97,12 @@ function Sidebar() {
 
         {/* SETTINGS */}
 
-        <button className="sidebar-link" disabled>
+        <button
+          className={`sidebar-link ${
+            currentPath === "/settings" ? "active" : ""
+          }`}
+          onClick={() => navigate("/settings")}
+        >
           <Settings size={20} />
           Settings
         </button>

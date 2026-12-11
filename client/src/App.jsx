@@ -1,5 +1,6 @@
 import Projects from "./pages/Projects";
 import Team from "./pages/Team";
+import Settings from "./pages/Settings";
 import { useEffect } from "react";
 
 import {
@@ -73,6 +74,7 @@ function App() {
 
         <Route path="/projects" element={<Projects />} />
         <Route path="/team" element={<Team />} />
+        <Route path="/settings" element={<Settings />} />
       </Routes>
     </BrowserRouter>
   );

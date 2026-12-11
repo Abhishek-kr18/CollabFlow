@@ -3,28 +3,32 @@ const express = require("express");
 
 const {
   signup,
-  login
+  login,
+  getProfile,
+  updateProfile,
+  changePassword
 } = require("../controllers/authController");
 
 const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Public routes
+// ================= PUBLIC ROUTES =================
+
 router.post("/signup", signup);
+
 router.post("/login", login);
 
-// Protected route
-router.get("/profile", protect, (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Profile fetched successfully",
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email
-    }
-  });
-});
+// ================= PROTECTED ROUTES =================
+
+router.get("/profile", protect, getProfile);
+
+router.put("/profile", protect, updateProfile);
+
+router.put(
+  "/change-password",
+  protect,
+  changePassword
+);
 
 module.exports = router;
