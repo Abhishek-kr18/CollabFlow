@@ -577,3 +577,442 @@
     flex-wrap: wrap;
   }
 }
+
+/* =========================================
+   DASHBOARD RESPONSIVE DESIGN
+========================================= */
+
+.dashboard-layout {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.dashboard-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.dashboard-content *,
+.dashboard-content *::before,
+.dashboard-content *::after {
+  box-sizing: border-box;
+}
+
+.dashboard-content .dashboard-profile {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dashboard-profile > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-content .welcome-banner h2,
+.dashboard-content .welcome-banner p {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-content .stat-card,
+.dashboard-content .project-card {
+  min-width: 0;
+}
+
+.dashboard-content .project-card-icon {
+  flex-shrink: 0;
+}
+
+.dashboard-content .project-badges {
+  min-width: 0;
+}
+
+.dashboard-content .project-card-actions button {
+  min-height: 44px;
+}
+
+.dashboard-project-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dashboard-project-form input,
+.dashboard-project-form textarea {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.dashboard-project-form textarea {
+  resize: vertical;
+}
+
+.dashboard-project-form button {
+  min-height: 44px;
+}
+
+/* =========================================
+   TABLET DEVICES
+========================================= */
+
+@media (max-width: 1200px) {
+  .dashboard-content {
+    padding: 24px;
+  }
+
+  .dashboard-content .stats-grid {
+    gap: 16px;
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-content .stat-card {
+    padding: 20px;
+  }
+
+  .dashboard-content .projects-grid {
+    gap: 16px;
+  }
+
+  .dashboard-content .project-card {
+    padding: 20px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .dashboard-content {
+    padding: 20px;
+  }
+
+  .dashboard-content .dashboard-header {
+    gap: 16px;
+  }
+
+  .dashboard-content .welcome-banner {
+    padding: 24px;
+  }
+
+  .dashboard-content .stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-content .projects-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  }
+}
+
+/* =========================================
+   MOBILE DEVICES
+========================================= */
+
+@media (max-width: 768px) {
+  .dashboard-layout {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding-top: 64px;
+    min-height: 100vh;
+  }
+
+  .dashboard-content {
+    width: 100%;
+    padding: 20px;
+  }
+
+  /* Dashboard Header */
+
+  .dashboard-content .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+
+  .dashboard-content .dashboard-header h1 {
+    font-size: 26px;
+  }
+
+  .dashboard-content .dashboard-header p {
+    font-size: 13px;
+  }
+
+  /* User Profile */
+
+  .dashboard-content .dashboard-profile {
+    width: 100%;
+    gap: 10px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+
+  .dashboard-content .profile-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+
+  .dashboard-content .dashboard-profile h4 {
+    font-size: 14px;
+  }
+
+  .dashboard-content .dashboard-profile p {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Welcome Banner */
+
+  .dashboard-content .welcome-banner {
+    padding: 22px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+  }
+
+  .dashboard-content .welcome-banner h2 {
+    font-size: 22px;
+    line-height: 1.4;
+  }
+
+  .dashboard-content .welcome-banner p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Statistics Cards */
+
+  .dashboard-content .stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .dashboard-content .stat-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .dashboard-content .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-content .stat-card h2 {
+    font-size: 26px;
+    margin: 12px 0 5px;
+  }
+
+  .dashboard-content .stat-card p {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-content .stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .dashboard-content .stat-icon svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  /* Create Project Form */
+
+  .dashboard-content .project-form-card {
+    padding: 20px;
+    border-radius: 14px;
+    margin-bottom: 22px;
+  }
+
+  .dashboard-content .project-form-card h2 {
+    font-size: 19px;
+  }
+
+  .dashboard-project-form input,
+  .dashboard-project-form textarea {
+    font-size: 16px;
+  }
+
+  .dashboard-content .project-form-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dashboard-content .project-form-actions button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Projects Section */
+
+  .dashboard-content .projects-section {
+    margin-top: 22px;
+  }
+
+  .dashboard-content .projects-header {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .dashboard-content .projects-header h2 {
+    font-size: 22px;
+  }
+
+  .dashboard-content .projects-header p {
+    font-size: 13px;
+  }
+
+  .dashboard-content .project-count {
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+
+  /* Project Cards */
+
+  .dashboard-content .projects-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .dashboard-content .project-card {
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  .dashboard-content .project-card h3 {
+    font-size: 18px;
+  }
+
+  .dashboard-content .project-description {
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+
+  .dashboard-content .project-card-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dashboard-content .project-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dashboard-content .view-tasks-btn,
+  .dashboard-content .manage-team-btn {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .dashboard-content .edit-project-btn,
+  .dashboard-content .delete-project-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .dashboard-content .view-tasks-btn {
+    order: 1;
+  }
+
+  .dashboard-content .manage-team-btn {
+    order: 2;
+  }
+
+  .dashboard-content .edit-project-btn {
+    order: 3;
+  }
+
+  .dashboard-content .delete-project-btn {
+    order: 4;
+  }
+
+  /* Empty State */
+
+  .dashboard-content .empty-projects {
+    padding: 35px 16px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE DEVICES
+========================================= */
+
+@media (max-width: 480px) {
+  .dashboard-content {
+    padding: 14px;
+  }
+
+  .dashboard-content .dashboard-header h1 {
+    font-size: 24px;
+  }
+
+  .dashboard-content .welcome-banner {
+    padding: 18px;
+  }
+
+  .dashboard-content .welcome-banner h2 {
+    font-size: 20px;
+  }
+
+  .dashboard-content .stat-card {
+    padding: 14px;
+  }
+
+  .dashboard-content .project-form-card,
+  .dashboard-content .project-card {
+    padding: 16px;
+  }
+
+  .dashboard-content .project-badges {
+    gap: 6px;
+  }
+
+  .dashboard-content .project-status,
+  .dashboard-content .project-role {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+
+@media (max-width: 360px) {
+  .dashboard-content {
+    padding: 12px;
+  }
+
+  .dashboard-content .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-content .project-card-top {
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================
+   TOUCH DEVICES
+========================================= */
+
+@media (hover: none) {
+  .dashboard-content .stat-card:hover,
+  .dashboard-content .project-card:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-content *,
+  .dashboard-content *::before,
+  .dashboard-content *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

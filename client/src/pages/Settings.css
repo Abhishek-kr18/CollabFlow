@@ -593,3 +593,240 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================
+   IMPROVED RESPONSIVE SETTINGS PAGE
+========================================= */
+
+.settings-layout {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.settings-main {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-content,
+.settings-card,
+.settings-field,
+.settings-input-wrapper {
+  min-width: 0;
+}
+
+.settings-card-header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-profile-details {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.settings-info-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-message > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-eye-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.settings-form-actions {
+  flex-wrap: wrap;
+}
+
+/* Tablet Devices */
+
+@media (max-width: 1024px) {
+  .settings-main {
+    padding: 22px;
+  }
+
+  .settings-card {
+    padding: 22px;
+  }
+}
+
+/* Mobile Devices */
+
+@media (max-width: 768px) {
+  .settings-layout {
+    flex-direction: column;
+    padding-top: 64px;
+  }
+
+  .settings-main {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .settings-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .settings-header h1 {
+    font-size: 26px;
+  }
+
+  .settings-header p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .settings-content {
+    gap: 18px;
+  }
+
+  /* Profile Banner */
+
+  .settings-profile-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 24px 18px;
+    border-radius: 14px;
+  }
+
+  .settings-layout .settings-avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 26px;
+  }
+
+  .settings-profile-details h2 {
+    font-size: 22px;
+  }
+
+  .settings-profile-details p {
+    justify-content: center;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+
+  /* Settings Cards */
+
+  .settings-card {
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  .settings-card-header {
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+  }
+
+  .settings-card-header h2 {
+    font-size: 18px;
+  }
+
+  .settings-card-header p {
+    font-size: 12px;
+  }
+
+  /* Profile and Password Forms */
+
+  .settings-form {
+    gap: 18px;
+  }
+
+  .settings-input-wrapper {
+    min-height: 48px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .settings-input-wrapper input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+
+  .settings-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .settings-primary-btn,
+  .settings-secondary-btn,
+  .settings-logout-btn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  /* Account Information */
+
+  .settings-info-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 0;
+  }
+
+  .settings-info-row strong {
+    text-align: left;
+  }
+
+  .settings-message {
+    align-items: flex-start;
+    font-size: 13px;
+    padding: 12px;
+  }
+
+  .settings-loading {
+    min-height: 250px;
+  }
+}
+
+/* Small Mobile Devices */
+
+@media (max-width: 480px) {
+  .settings-main {
+    padding: 14px;
+  }
+
+  .settings-header h1 {
+    font-size: 24px;
+  }
+
+  .settings-card {
+    padding: 16px;
+  }
+
+  .settings-profile-banner {
+    padding: 22px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .settings-main {
+    padding: 12px;
+  }
+
+  .settings-card {
+    padding: 14px;
+  }
+
+  .settings-card-icon {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (hover: none) {
+  .settings-primary-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

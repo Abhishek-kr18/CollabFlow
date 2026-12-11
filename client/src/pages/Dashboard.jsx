@@ -407,10 +407,10 @@ function Dashboard() {
 
         {/* Create and edit project form */}
 
-        <section style={styles.card}>
+        <section className="project-form-card">
           <h2>{editingId ? "Edit Project" : "Create New Project"}</h2>
 
-          <form onSubmit={handleSaveProject}>
+          <form className="dashboard-project-form" onSubmit={handleSaveProject}>
             <input
               type="text"
               placeholder="Project Name"
@@ -434,7 +434,7 @@ function Dashboard() {
               }}
             />
 
-            <div style={styles.actions}>
+            <div className="project-form-actions">
               <button
                 type="submit"
                 disabled={busy || !user}

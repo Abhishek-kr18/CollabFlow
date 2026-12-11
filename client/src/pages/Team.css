@@ -639,3 +639,259 @@
 .team-layout .team-avatar {
   color: #ffffff;
 }
+
+/* =========================================
+   IMPROVED RESPONSIVE TEAM DASHBOARD
+========================================= */
+
+.team-layout {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.team-main {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.team-main .team-stat-card,
+.team-main .team-task-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-main .team-search {
+  min-width: 0;
+}
+
+.team-main .team-search svg {
+  flex-shrink: 0;
+}
+
+.team-main .team-section-heading,
+.team-main .team-progress-header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.team-main .team-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-main .team-project-link {
+  width: 44px;
+  height: 44px;
+}
+
+.team-main .team-refresh-btn {
+  min-height: 44px;
+}
+
+.team-main .team-error {
+  overflow-wrap: anywhere;
+}
+
+/* Tablet Devices */
+
+@media (max-width: 1024px) {
+  .team-main {
+    padding: 22px;
+  }
+
+  .team-main .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .team-main .team-toolbar {
+    flex-wrap: wrap;
+  }
+}
+
+/* Mobile Devices */
+
+@media (max-width: 768px) {
+  .team-layout {
+    flex-direction: column;
+    padding-top: 64px;
+  }
+
+  .team-main {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .team-main .team-header {
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .team-main .team-header h1 {
+    font-size: 26px;
+  }
+
+  .team-main .team-header p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .team-main .team-refresh-btn {
+    width: 100%;
+  }
+
+  /* Statistics */
+
+  .team-main .team-stats {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .team-main .team-stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .team-main .team-stat-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .team-main .team-stat-card h2 {
+    font-size: 26px;
+  }
+
+  .team-main .team-stat-card p {
+    font-size: 12px;
+  }
+
+  /* Search and Filters */
+
+  .team-main .team-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .team-main .team-search,
+  .team-main .team-project-filter {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+  }
+
+  .team-main .team-search input,
+  .team-main .team-project-filter {
+    font-size: 16px;
+  }
+
+  /* Member Cards */
+
+  .team-main .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .team-main .team-member-card {
+    padding: 18px;
+  }
+
+  .team-main .team-member-header {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .team-main .team-avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
+  }
+
+  .team-main .team-member-info h3 {
+    font-size: 17px;
+  }
+
+  .team-main .team-task-stats {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .team-main .team-task-item {
+    padding: 14px 8px;
+  }
+
+  .team-main .team-task-item span {
+    font-size: 12px;
+  }
+
+  .team-main .team-project-row {
+    padding: 10px;
+  }
+
+  .team-main .team-project-info {
+    overflow-wrap: anywhere;
+  }
+
+  .team-main .team-role {
+    font-size: 11px;
+  }
+
+  .team-main .team-empty {
+    min-height: 240px;
+    padding: 30px 16px;
+  }
+}
+
+/* Small Mobile Devices */
+
+@media (max-width: 480px) {
+  .team-main {
+    padding: 14px;
+  }
+
+  .team-main .team-header h1 {
+    font-size: 24px;
+  }
+
+  .team-main .team-stat-card,
+  .team-main .team-member-card {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .team-main {
+    padding: 12px;
+  }
+
+  .team-main .team-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Touch Devices */
+
+@media (hover: none) {
+  .team-main .team-stat-card:hover,
+  .team-main .team-member-card:hover {
+    transform: none;
+  }
+}
+
+/* Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .team-main * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

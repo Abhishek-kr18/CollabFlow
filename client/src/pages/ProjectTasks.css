@@ -539,3 +539,315 @@
 #task-form {
   scroll-margin-top: 20px;
 }
+
+/* =========================================
+   IMPROVED RESPONSIVE PROJECTS PAGE
+========================================= */
+
+.projects-layout {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.projects-main {
+  width: 100%;
+  min-width: 0;
+}
+
+.projects-main .projects-stat-card,
+.projects-main .projects-card {
+  min-width: 0;
+}
+
+.projects-stat-card > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.projects-main .projects-card-top {
+  flex-wrap: wrap;
+}
+
+.projects-main .projects-card-footer button {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.projects-main .projects-success span,
+.projects-main .projects-error span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.projects-main .projects-modal {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+
+/* Tablet Devices */
+
+@media (max-width: 1024px) {
+  .projects-main {
+    padding: 20px;
+  }
+
+  .projects-main .projects-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 16px;
+  }
+
+  .projects-main .projects-stat-card {
+    padding: 18px;
+  }
+
+  .projects-main .projects-card-footer {
+    flex-wrap: wrap;
+  }
+
+  .projects-main .projects-card-footer button {
+    flex: 1 1 120px;
+  }
+}
+
+/* Mobile Devices */
+
+@media (max-width: 768px) {
+  .projects-layout {
+    flex-direction: column;
+    padding-top: 64px;
+  }
+
+  .projects-main {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .projects-main .projects-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .projects-main .projects-header h1 {
+    font-size: 26px;
+  }
+
+  .projects-main .projects-header p {
+    font-size: 13px;
+  }
+
+  .projects-header-actions {
+    width: 100%;
+  }
+
+  .projects-header-actions .projects-primary-btn {
+    flex: 1;
+    min-height: 46px;
+  }
+
+  .projects-refresh-btn {
+    flex-shrink: 0;
+  }
+
+  /* Statistics */
+
+  .projects-main .projects-stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .projects-main .projects-stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .projects-main .projects-stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+  }
+
+  .projects-main .projects-stat-icon svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .projects-main .projects-stat-card h2 {
+    font-size: 26px;
+  }
+
+  .projects-main .projects-stat-card p {
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+
+  /* Search and Filters */
+
+  .projects-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .projects-search {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .projects-search input {
+    font-size: 16px;
+  }
+
+  .projects-filter-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .projects-filter-tabs button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 6px;
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  /* Project Cards */
+
+  .projects-main .projects-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .projects-main .projects-card {
+    padding: 20px;
+  }
+
+  .projects-main .projects-card h3 {
+    font-size: 18px;
+  }
+
+  .projects-main .projects-description {
+    font-size: 13px;
+    min-height: auto;
+  }
+
+  .projects-folder-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .projects-card-actions button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .projects-main .projects-card-footer {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .projects-main .projects-card-footer button {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .projects-section-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .projects-section-header h2 {
+    font-size: 20px;
+  }
+
+  /* Create and Edit Project Modal */
+
+  .projects-main .projects-modal-overlay {
+    padding: 14px;
+    z-index: 2000;
+  }
+
+  .projects-main .projects-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  .projects-modal-header h2 {
+    font-size: 20px;
+  }
+
+  .projects-modal-header button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .projects-form-group input,
+  .projects-form-group textarea {
+    font-size: 16px;
+  }
+
+  .projects-modal-footer {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .projects-modal-footer button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Small Mobile Devices */
+
+@media (max-width: 480px) {
+  .projects-main {
+    padding: 14px;
+  }
+
+  .projects-main .projects-card,
+  .projects-main .projects-stat-card {
+    padding: 14px;
+  }
+
+  .projects-main .projects-card-top {
+    gap: 8px;
+  }
+
+  .projects-main .projects-modal {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .projects-main {
+    padding: 12px;
+  }
+
+  .projects-main .projects-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (hover: none) {
+  .projects-main .projects-card:hover {
+    transform: none;
+  }
+}
